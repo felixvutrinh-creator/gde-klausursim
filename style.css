@@ -150,6 +150,67 @@ code { font-size: 13px; }
 .fb.bad { color: var(--bad); }
 .fb .diag { display: block; color: var(--text); }
 
+/* ---------- Abbildungen (SVG aus figures.js) ---------- */
+:root {
+  --fig-pos: #c0392b;
+  --fig-neg: #1f5fa8;
+  --fig-diel: #e9e1c8;
+  --fig-rho: #f3d9d4;
+  --fig-metal: #b9bcc2;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fig-pos: #d9645a;
+    --fig-neg: #4f8fd6;
+    --fig-diel: #4a4433;
+    --fig-rho: #4d302c;
+    --fig-metal: #6b6e75;
+  }
+}
+.figure { margin: 10px 0 4px; overflow-x: auto; }
+.fig { display: block; max-width: 100%; height: auto; color: var(--text); font-family: inherit; }
+.fig text { fill: currentColor; font-size: 13px; }
+.fig text.muted { fill: var(--muted); }
+.fig text.tick { fill: var(--muted); font-size: 11px; }
+.fig text.sign { fill: #fff; font-size: 15px; font-weight: 700; }
+.fig .ln { stroke: currentColor; stroke-width: 1.5; fill: none; }
+.fig .thin { stroke: currentColor; stroke-width: 1; fill: none; }
+.fig .axis { stroke: var(--muted); stroke-width: 1.2; }
+.fig .grid { stroke: var(--border); stroke-width: 1; }
+.fig .dash { stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 5 4; fill: none; }
+.fig .head { fill: currentColor; }
+.fig .pos { fill: var(--fig-pos); }
+.fig .neg { fill: var(--fig-neg); }
+.fig .dot { fill: currentColor; }
+.fig .hollow { fill: none; stroke: var(--muted); stroke-width: 1.2; }
+.fig .plate { fill: currentColor; }
+.fig .ghost { fill: none; stroke: var(--muted); stroke-dasharray: 4 3; }
+.fig .diel { fill: var(--fig-diel); stroke: none; }
+.fig .rho { fill: var(--fig-rho); stroke: currentColor; stroke-width: 1.5; }
+.fig .tube { fill: none; stroke: currentColor; stroke-width: 3; }
+.fig .metal { fill: var(--fig-metal); stroke: currentColor; stroke-width: 1.5; }
+.fig .shell { fill: none; stroke: currentColor; stroke-width: 4; }
+.fig .shell.diel { fill: var(--fig-diel); stroke: currentColor; }
+
+/* ---------- Mathe-Darstellung: Brüche, Wurzeln, Integrale ---------- */
+.frac {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  vertical-align: middle;
+  margin: 0 0.15em;
+  line-height: 1.25;
+  font-size: 0.95em;
+}
+.frac > .num { border-bottom: 1px solid currentColor; padding: 0 0.3em 0.05em; }
+.frac > .den { padding: 0.05em 0.3em 0; }
+.frac .frac { font-size: 0.9em; }        /* verschachtelter Bruch etwas kleiner */
+.sqrt { white-space: nowrap; }
+.sqrt > .rad { border-top: 1px solid currentColor; padding: 0 0.15em; margin-left: 0.05em; }
+.int { display: inline-flex; align-items: center; font-size: 1.3em; vertical-align: middle; }
+.int > .lims { display: inline-flex; flex-direction: column; justify-content: space-between; font-size: 0.55em; line-height: 1.1; margin-left: 0.1em; }
+.task-text, details.solution li, .explain, .fb .diag, .options label { line-height: 1.9; }
+
 .explain { margin-top: 10px; font-size: 14px; }
 details.solution { margin-top: 10px; font-size: 14px; }
 details.solution summary { cursor: pointer; color: var(--accent); }
@@ -174,3 +235,11 @@ details.solution ol { margin: 6px 0 0; padding-left: 22px; }
 
 .practice-controls { display: flex; gap: 12px; align-items: end; margin: 20px 0; }
 .practice-controls select { font: inherit; padding: 5px; margin-left: 6px; background: var(--input-bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; }
+
+/* Vektorpfeil über einem Buchstaben (statt Unicode-Kombinationszeichen, das nicht jede Schrift kann) */
+.vec { position: relative; display: inline-block; }
+.vec::after { content: "→"; position: absolute; left: 50%; top: -0.75em; transform: translateX(-50%); font-size: 0.7em; }
+
+/* Beschriftungen in Abbildungen mit "Hof" in Hintergrundfarbe, damit sie über Linien lesbar bleiben */
+.fig text { paint-order: stroke; stroke: var(--card); stroke-width: 3px; stroke-linejoin: round; }
+.fig text.sign { stroke: none; }

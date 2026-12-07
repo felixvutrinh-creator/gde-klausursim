@@ -53,12 +53,17 @@
   //  Aufgaben-Karten rendern (gemeinsam für Klausur und Übung)
   // =====================================================================
 
+  // Abbildung der Aufgabe (SVG aus figures.js), falls vorhanden
+  function figureHtml(task) {
+    return task.figure ? '<div class="figure">' + task.figure + '</div>' : '';
+  }
+
   // MC-Karte. prefix macht die Namen der Radiobuttons eindeutig.
   function renderMC(task, number, prefix) {
     var li = document.createElement('li');
     li.className = 'task';
     var html = '<div class="task-head"><span class="num">Aufgabe ' + number + '</span><span class="mark"></span></div>' +
-      '<div class="task-text">' + task.text + '</div><ul class="options">';
+      '<div class="task-text">' + task.text + '</div>' + figureHtml(task) + '<ul class="options">';
     for (var i = 0; i < task.options.length; i++) {
       html += '<li><label><input type="radio" name="' + prefix + '" value="' + i + '"> <span>' +
         String.fromCharCode(65 + i) + ') ' + task.options[i] + '</span></label></li>';
@@ -74,7 +79,7 @@
     li.className = 'task';
     var html = '<div class="task-head"><span class="num">Aufgabe ' + number + '</span>' +
       '<span class="type">' + task.title + '</span><span class="mark"></span></div>' +
-      '<div class="task-text">' + task.text + '</div><div class="fields">';
+      '<div class="task-text">' + task.text + '</div>' + figureHtml(task) + '<div class="fields">';
     for (var i = 0; i < task.fields.length; i++) {
       var f = task.fields[i];
       html += '<div class="field">' +

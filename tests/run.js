@@ -87,6 +87,14 @@ t = build('kugelkondensator', { ri: 0.02, ra: 0.05, epsR: 1, U: 1000 });
 near('Kugelkondensator C', val(t, 'C'), 3.709e-12);
 near('Kugelkondensator E_max', val(t, 'Emax'), 83.3e3);
 
+// Quadrat a = 2 cm, +1 nAs unten links, unten rechts, oben rechts, Ecke oben links leer.
+// Q1 und Q3 heben sich in M auf; Q2 (unten rechts) liefert E = kQ/(a²/2) = 44,94 kV/m nach links oben.
+// φ_M = 3 · kQ/(a/√2) = 1907 V
+t = build('anordnung', { shape: 'quadrat', a: 0.02, Q: [1e-9, 1e-9, 1e-9, 0], question: 'feld' });
+near('Anordnung Ex', val(t, 'Ex'), -31777);
+near('Anordnung Ey', val(t, 'Ey'), 31777);
+near('Anordnung φ_M', val(t, 'phi'), 1906.6);
+
 // ---------------------------------------------------------------------
 console.log('Referenzaufgaben (direkt über physics.js)');
 
@@ -232,6 +240,8 @@ allIds.forEach(function (id) {
         task.fields.forEach(function (f) {
           if (!isFinite(f.answer) || f.answer === 0 || Math.abs(f.valueSI) > 1e15) throw new Error(f.key + ' = ' + f.answer);
         });
+        if (!task.figure || task.figure.indexOf('<svg') !== 0) throw new Error('keine Abbildung');
+        if (/NaN|undefined|Infinity/.test(task.figure)) throw new Error('Abbildung enthält NaN/undefined');
       }
     } catch (e) {
       typeProblems++;

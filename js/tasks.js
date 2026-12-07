@@ -14,6 +14,7 @@ var CONFIG = (typeof module !== 'undefined') ? require('./config.js') : CONFIG;
 var RNG = (typeof module !== 'undefined') ? require('./rng.js') : RNG;
 var Phys = (typeof module !== 'undefined') ? require('./physics.js') : Phys;
 var Grade = (typeof module !== 'undefined') ? require('./grade.js') : Grade;
+var Fig = (typeof module !== 'undefined') ? require('./figures.js') : Fig;
 
 var Tasks = (function () {
 
@@ -37,6 +38,23 @@ var Tasks = (function () {
   // Zahl mit SI-Einheit anzeigen: si(2.247e-5, 'N') -> "2,247·10⁻⁵ N"
   function si(value, unit) {
     return fmt(value) + NB + unit;
+  }
+
+  // ---------- Mathe-Darstellung (nur Optik, siehe .frac/.sqrt/.int in style.css) ----------
+
+  // Bruch: Zähler über Nenner mit Bruchstrich. frac('Q', '4πε₀r²')
+  function frac(num, den) {
+    return '<span class="frac"><span class="num">' + num + '</span><span class="den">' + den + '</span></span>';
+  }
+
+  // Wurzel mit Strich über dem Radikanden. sqrt('Δx² + Δy²')
+  function sqrt(x) {
+    return '<span class="sqrt">√<span class="rad">' + x + '</span></span>';
+  }
+
+  // Integralzeichen mit unterer und oberer Grenze
+  function integral(lower, upper) {
+    return '<span class="int">∫<span class="lims"><span>' + upper + '</span><span>' + lower + '</span></span></span>';
   }
 
   // Text zum Medium
@@ -103,9 +121,9 @@ var Tasks = (function () {
 
       var fF = field('F', '|F|', Fabs, ['N', 'mN', 'µN']);
       fF.mistakes.push(mistake(Math.abs(Phys.pointField(p.Q1, p.r, epsR)), 'eine_ladung',
-        'Nur eine Ladung eingesetzt? Q/(4πεr²) ist die Feldstärke; für die Kraft braucht man Q₁·Q₂.'));
+        'Nur eine Ladung eingesetzt? ' + frac('Q', '4πεr²') + ' ist die Feldstärke; für die Kraft braucht man Q₁·Q₂.'));
       fF.mistakes.push(mistake(Math.abs(Phys.pointField(p.Q2, p.r, epsR)), 'eine_ladung',
-        'Nur eine Ladung eingesetzt? Q/(4πεr²) ist die Feldstärke; für die Kraft braucht man Q₁·Q₂.'));
+        'Nur eine Ladung eingesetzt? ' + frac('Q', '4πεr²') + ' ist die Feldstärke; für die Kraft braucht man Q₁·Q₂.'));
       fF.mistakes.push(mistake(Fabs * p.r, 'formel', 'Abstand nicht quadriert? Im Coulomb-Gesetz steht r².'));
       if (epsR !== 1) {
         fF.mistakes.push(mistake(Fabs * epsR, 'formel', 'ε<sub>r</sub> vergessen? Im Medium ist die Kraft um den Faktor ε<sub>r</sub> kleiner.'));
@@ -117,12 +135,12 @@ var Tasks = (function () {
 
       var steps = [
         'Umrechnen in SI: Q<sub>1</sub> = ' + si(p.Q1, 'As') + ', Q<sub>2</sub> = ' + si(p.Q2, 'As') + ', r = ' + si(p.r, 'm'),
-        'Coulomb-Gesetz: |F| = |Q<sub>1</sub>·Q<sub>2</sub>| / (4π ε<sub>0</sub> ε<sub>r</sub> r²)',
-        '|F| = ' + si(Math.abs(p.Q1 * p.Q2), 'A²s²') + ' / (4π · ' + si(Phys.EPS0, 'As/(Vm)') + ' · ' + epsR + ' · ' + si(p.r * p.r, 'm²') + ')',
+        'Coulomb-Gesetz: |F| = ' + frac('|Q<sub>1</sub>·Q<sub>2</sub>|', '4π ε<sub>0</sub> ε<sub>r</sub> r²'),
+        '|F| = ' + frac(si(Math.abs(p.Q1 * p.Q2), 'A²s²'), '4π · ' + si(Phys.EPS0, 'As/(Vm)') + ' · ' + epsR + ' · ' + si(p.r * p.r, 'm²')),
         resultLine(fF, 'N'),
         'Die Kraft ist ' + (F > 0 ? 'abstoßend (gleiche Vorzeichen).' : 'anziehend (verschiedene Vorzeichen).')
       ];
-      return { text: text, fields: [fF], steps: steps };
+      return { text: text, fields: [fF], steps: steps, figure: Fig.coulomb(p) };
     }
   };
 
@@ -152,12 +170,12 @@ var Tasks = (function () {
 
       var units = ['V/m', 'kV/m', 'MV/m'];
       var fE = field('E', '|E|', Math.abs(E), units);
-      fE.mistakes.push(mistake(Math.abs(E) * r, 'formel', 'Abstand nicht quadriert? E = Q/(4πεr²).'));
+      fE.mistakes.push(mistake(Math.abs(E) * r, 'formel', 'Abstand nicht quadriert? E = ' + frac('Q', '4πεr²') + '.'));
       // Ex und Ey in derselben Einheit wie |E| abfragen
       var fEx = field('Ex', 'E<sub>x</sub>', Ev.x, [fE.unit]);
       var fEy = field('Ey', 'E<sub>y</sub>', Ev.y, [fE.unit]);
-      fEx.mistakes.push(mistake(Ev.y, 'formel', 'x- und y-Komponente vertauscht? E<sub>x</sub> = E · Δx / r.'));
-      fEy.mistakes.push(mistake(Ev.x, 'formel', 'x- und y-Komponente vertauscht? E<sub>y</sub> = E · Δy / r.'));
+      fEx.mistakes.push(mistake(Ev.y, 'formel', 'x- und y-Komponente vertauscht? E<sub>x</sub> = E · ' + frac('Δx', 'r') + '.'));
+      fEy.mistakes.push(mistake(Ev.x, 'formel', 'x- und y-Komponente vertauscht? E<sub>y</sub> = E · ' + frac('Δy', 'r') + '.'));
 
       var pos = function (x, y) { return '(' + fmt(x / 1e-2) + NB + 'cm | ' + fmt(y / 1e-2) + NB + 'cm)'; };
       var text = 'Eine Punktladung Q = ' + showSigned(p.Q, 'nAs') + ' sitzt im Vakuum im Punkt ' + pos(p.qx, p.qy) +
@@ -166,14 +184,14 @@ var Tasks = (function () {
 
       var steps = [
         'Verbindungsvektor von Q nach P: Δx = ' + si(dx, 'm') + ', Δy = ' + si(dy, 'm'),
-        'Abstand (Pythagoras): r = √(Δx² + Δy²) = ' + si(r, 'm'),
-        'Feld einer Punktladung: |E| = |Q| / (4π ε<sub>0</sub> r²)',
+        'Abstand (Pythagoras): r = ' + sqrt('Δx² + Δy²') + ' = ' + si(r, 'm'),
+        'Feld einer Punktladung: |E| = ' + frac('|Q|', '4π ε<sub>0</sub> r²'),
         resultLine(fE, 'V/m'),
-        'Komponenten über den Einheitsvektor: E<sub>x</sub> = E · Δx/r, E<sub>y</sub> = E · Δy/r (E mit Vorzeichen von Q; bei Q < 0 zeigt E zur Ladung hin)',
+        'Komponenten über den Einheitsvektor: E<sub>x</sub> = E · ' + frac('Δx', 'r') + ', E<sub>y</sub> = E · ' + frac('Δy', 'r') + ' (E mit Vorzeichen von Q; bei Q < 0 zeigt E zur Ladung hin)',
         resultLine(fEx, 'V/m'),
         resultLine(fEy, 'V/m')
       ];
-      return { text: text, fields: [fE, fEx, fEy], steps: steps };
+      return { text: text, fields: [fE, fEx, fEy], steps: steps, figure: Fig.feldPunkt(p) };
     }
   };
 
@@ -197,11 +215,11 @@ var Tasks = (function () {
       var W = Phys.energyCU(C, p.U);                      // W = ½CU²
 
       var fC = field('C', 'C', C, ['pF', 'nF']);
-      fC.mistakes.push(mistake(C / p.epsR, 'formel', 'ε<sub>r</sub> vergessen? C = ε<sub>0</sub> ε<sub>r</sub> A / d.'));
+      fC.mistakes.push(mistake(C / p.epsR, 'formel', 'ε<sub>r</sub> vergessen? C = ' + frac('ε<sub>0</sub> ε<sub>r</sub> A', 'd') + '.'));
       var fQ = field('Q', 'Q', Q, ['pAs', 'nAs', 'µAs']);
       fQ.mistakes.push(mistake(Q / p.epsR, 'formel', 'ε<sub>r</sub> in C vergessen?'));
       var fE = field('E', 'E', E, ['V/m', 'kV/m', 'MV/m']);
-      fE.mistakes.push(mistake(E / p.epsR, 'formel', 'Bei fester Spannung gilt E = U/d, unabhängig von ε<sub>r</sub>.'));
+      fE.mistakes.push(mistake(E / p.epsR, 'formel', 'Bei fester Spannung gilt E = ' + frac('U', 'd') + ', unabhängig von ε<sub>r</sub>.'));
       var fW = field('W', 'W', W, ['nJ', 'µJ', 'mJ']);
       fW.mistakes.push(mistake(W / p.epsR, 'formel', 'ε<sub>r</sub> in C vergessen?'));
 
@@ -212,16 +230,16 @@ var Tasks = (function () {
 
       var steps = [
         'Umrechnen in SI: A = ' + si(p.A, 'm²') + ', d = ' + si(p.d, 'm'),
-        'Plattenkondensator: C = ε<sub>0</sub> ε<sub>r</sub> A / d',
+        'Plattenkondensator: C = ' + frac('ε<sub>0</sub> ε<sub>r</sub> A', 'd'),
         resultLine(fC, 'F'),
         'Ladung: Q = C · U',
         resultLine(fQ, 'As'),
-        'Homogenes Feld: E = U / d',
+        'Homogenes Feld: E = ' + frac('U', 'd'),
         resultLine(fE, 'V/m'),
         'Energie: W = ½ C U²',
         resultLine(fW, 'J')
       ];
-      return { text: text, fields: [fC, fQ, fE, fW], steps: steps };
+      return { text: text, fields: [fC, fQ, fE, fW], steps: steps, figure: Fig.platte(p) };
     }
   };
 
@@ -243,12 +261,12 @@ var Tasks = (function () {
       var E2 = Phys.sphereFieldOutside(Q, p.r2);          // außen: E = Q/(4πεr²)
 
       var fQ = field('Q', 'Q', Q, ['pAs', 'nAs', 'µAs']);
-      fQ.mistakes.push(mistake(p.rho * p.R * p.R * p.R, 'formel', 'Kugelvolumen vergessen? V = (4/3) π R³.'));
-      fQ.mistakes.push(mistake(p.rho * 4 * Math.PI * p.R * p.R * p.R, 'formel', 'Kugelvolumen ist (4/3) π R³, nicht 4π R³.'));
-      fQ.mistakes.push(mistake(p.rho * 4 * Math.PI * p.R * p.R, 'formel', 'Kugeloberfläche 4πR² statt Volumen (4/3)πR³ genommen?'));
+      fQ.mistakes.push(mistake(p.rho * p.R * p.R * p.R, 'formel', 'Kugelvolumen vergessen? V = ' + frac('4', '3') + ' π R³.'));
+      fQ.mistakes.push(mistake(p.rho * 4 * Math.PI * p.R * p.R * p.R, 'formel', 'Kugelvolumen ist ' + frac('4', '3') + ' π R³, nicht 4π R³.'));
+      fQ.mistakes.push(mistake(p.rho * 4 * Math.PI * p.R * p.R, 'formel', 'Kugeloberfläche 4πR² statt Volumen ' + frac('4', '3') + 'πR³ genommen?'));
       var fE1 = field('E1', 'E(r<sub>1</sub>)', E1, ['V/m', 'kV/m']);
       fE1.mistakes.push(mistake(Phys.pointField(Q, p.r1), 'formel',
-        'Außen-Formel innen benutzt? Innen zählt nur die eingeschlossene Ladung: E = ϱr/(3ε<sub>0</sub>).'));
+        'Außen-Formel innen benutzt? Innen zählt nur die eingeschlossene Ladung: E = ' + frac('ϱr', '3ε<sub>0</sub>') + '.'));
       var fE2 = field('E2', 'E(r<sub>2</sub>)', E2, ['V/m', 'kV/m']);
       fE2.mistakes.push(mistake(Phys.sphereFieldInside(p.rho, p.r2), 'formel',
         'Innen-Formel außen benutzt? Außen wirkt die Kugel wie eine Punktladung Q.'));
@@ -260,14 +278,14 @@ var Tasks = (function () {
 
       var steps = [
         'Umrechnen in SI: R = ' + si(p.R, 'm') + ', ϱ = ' + si(p.rho, 'As/m³') + ', r<sub>1</sub> = ' + si(p.r1, 'm') + ', r<sub>2</sub> = ' + si(p.r2, 'm'),
-        'Gesamtladung: Q = ϱ · (4/3) π R³',
+        'Gesamtladung: Q = ϱ · ' + frac('4', '3') + ' π R³',
         resultLine(fQ, 'As'),
-        'r<sub>1</sub> < R (innen), Gauß mit Kugel vom Radius r<sub>1</sub>: D · 4πr² = ϱ · (4/3)πr³ ⇒ E = ϱ r / (3 ε<sub>0</sub>)',
+        'r<sub>1</sub> < R (innen), Gauß mit Kugel vom Radius r<sub>1</sub>: D · 4πr² = ϱ · ' + frac('4', '3') + 'πr³ ⇒ E = ' + frac('ϱ r', '3 ε<sub>0</sub>'),
         resultLine(fE1, 'V/m'),
-        'r<sub>2</sub> > R (außen), Gauß: D · 4πr² = Q ⇒ E = Q / (4π ε<sub>0</sub> r²)',
+        'r<sub>2</sub> > R (außen), Gauß: D · 4πr² = Q ⇒ E = ' + frac('Q', '4π ε<sub>0</sub> r²'),
         resultLine(fE2, 'V/m')
       ];
-      return { text: text, fields: [fQ, fE1, fE2], steps: steps };
+      return { text: text, fields: [fQ, fE1, fE2], steps: steps, figure: Fig.gaussKugel(p) };
     }
   };
 
@@ -305,16 +323,16 @@ var Tasks = (function () {
         ' auf d<sub>2</sub> = ' + show(p.d2, 'mm') + ' vergrößert. Berechnen Sie die Kraft F zwischen den Platten, die dabei aufzuwendende Arbeit ΔW und die Spannung U<sub>2</sub> nach dem Auseinanderziehen.';
 
       var steps = [
-        'Abgeklemmt ⇒ Q bleibt konstant, damit auch D = Q/A und E = Q/(ε<sub>0</sub>A).',
-        'Plattenkraft: F = Q² / (2 ε<sub>0</sub> A) = ½ Q E (unabhängig von d)',
+        'Abgeklemmt ⇒ Q bleibt konstant, damit auch D = ' + frac('Q', 'A') + ' und E = ' + frac('Q', 'ε<sub>0</sub>A') + '.',
+        'Plattenkraft: F = ' + frac('Q²', '2 ε<sub>0</sub> A') + ' = ½ Q E (unabhängig von d)',
         resultLine(fF, 'N'),
-        'Kapazitäten: C<sub>1</sub> = ε<sub>0</sub>A/d<sub>1</sub> = ' + si(C1, 'F') + ', C<sub>2</sub> = ε<sub>0</sub>A/d<sub>2</sub> = ' + si(C2, 'F'),
-        'Energien: W = Q²/(2C) ⇒ W<sub>1</sub> = ' + si(W1, 'J') + ', W<sub>2</sub> = ' + si(W2, 'J'),
+        'Kapazitäten: C<sub>1</sub> = ' + frac('ε<sub>0</sub>A', 'd<sub>1</sub>') + ' = ' + si(C1, 'F') + ', C<sub>2</sub> = ' + frac('ε<sub>0</sub>A', 'd<sub>2</sub>') + ' = ' + si(C2, 'F'),
+        'Energien: W = ' + frac('Q²', '2C') + ' ⇒ W<sub>1</sub> = ' + si(W1, 'J') + ', W<sub>2</sub> = ' + si(W2, 'J'),
         resultLine(fW, 'J') + ' (Kontrolle: F · Δd = ' + si(F * (p.d2 - p.d1), 'J') + ')',
-        'Neue Spannung: U<sub>2</sub> = Q / C<sub>2</sub>',
+        'Neue Spannung: U<sub>2</sub> = ' + frac('Q', 'C<sub>2</sub>'),
         resultLine(fU, 'V')
       ];
-      return { text: text, fields: [fF, fW, fU], steps: steps };
+      return { text: text, fields: [fF, fW, fU], steps: steps, figure: Fig.energieKraft(p) };
     }
   };
 
@@ -359,15 +377,15 @@ var Tasks = (function () {
       var r1 = Math.hypot(p.px - p.x1, p.py - p.y1);
       var r2 = Math.hypot(p.px - p.x2, p.py - p.y2);
       var steps = [
-        'Feld jeder Ladung: E⃗<sub>i</sub> = Q<sub>i</sub> / (4π ε<sub>0</sub> r<sub>i</sub>²) · (P − Ort<sub>i</sub>) / r<sub>i</sub>',
-        'Q<sub>1</sub>: r<sub>1</sub> = ' + si(r1, 'm') + ' ⇒ E⃗<sub>1</sub> = (' + si(E1.x, 'V/m') + ' | ' + si(E1.y, 'V/m') + ')',
-        'Q<sub>2</sub>: r<sub>2</sub> = ' + si(r2, 'm') + ' ⇒ E⃗<sub>2</sub> = (' + si(E2.x, 'V/m') + ' | ' + si(E2.y, 'V/m') + ')',
-        'Superposition: E⃗ = E⃗<sub>1</sub> + E⃗<sub>2</sub>',
+        'Feld jeder Ladung: <span class="vec">E</span><sub>i</sub> = ' + frac('Q<sub>i</sub>', '4π ε<sub>0</sub> r<sub>i</sub>²') + ' · ' + frac('P − Ort<sub>i</sub>', 'r<sub>i</sub>'),
+        'Q<sub>1</sub>: r<sub>1</sub> = ' + si(r1, 'm') + ' ⇒ <span class="vec">E</span><sub>1</sub> = (' + si(E1.x, 'V/m') + ' | ' + si(E1.y, 'V/m') + ')',
+        'Q<sub>2</sub>: r<sub>2</sub> = ' + si(r2, 'm') + ' ⇒ <span class="vec">E</span><sub>2</sub> = (' + si(E2.x, 'V/m') + ' | ' + si(E2.y, 'V/m') + ')',
+        'Superposition: <span class="vec">E</span> = <span class="vec">E</span><sub>1</sub> + <span class="vec">E</span><sub>2</sub>',
         resultLine(fEx, 'V/m'),
         resultLine(fEy, 'V/m'),
         'Winkel: α = atan2(E<sub>y</sub>, E<sub>x</sub>) = <b>' + fmt(alpha * 180 / Math.PI) + '°</b> (Betrag |E| = ' + si(mag, 'V/m') + ')'
       ];
-      return { text: text, fields: [fEx, fEy, fA], steps: steps };
+      return { text: text, fields: [fEx, fEy, fA], steps: steps, figure: Fig.superposition(p) };
     }
   };
 
@@ -394,14 +412,14 @@ var Tasks = (function () {
         var fQ = field('Q', 'Q<sub>ein</sub>', Qin, ['pAs', 'nAs']);
         var fE = field('E', 'E(ρ)', E, ['V/m', 'kV/m']);
         fE.mistakes.push(mistake(Phys.pointField(p.lambda, rho), 'faktor', 'Kugelfläche 4πρ² statt Zylindermantel 2πρl benutzt?'));
-        fE.mistakes.push(mistake(Qin / (2 * Math.PI * Phys.EPS0 * rho), 'formel', 'Q statt λ = Q/l eingesetzt? E = λ/(2πε<sub>0</sub>ρ).'));
+        fE.mistakes.push(mistake(Qin / (2 * Math.PI * Phys.EPS0 * rho), 'formel', 'Q statt λ = ' + frac('Q', 'l') + ' eingesetzt? E = ' + frac('λ', '2πε<sub>0</sub>ρ') + '.'));
         text = 'Eine sehr lange, dünne Linienladung trägt die Ladung λ = ' + show(p.lambda, 'nAs/m') +
           ' (Vakuum). Als Hüllfläche wird ein koaxialer Zylinder mit Radius ρ = ' + show(rho, 'mm') + ' und Länge l = ' + show(p.l, 'cm') +
           ' gewählt. Berechnen Sie die eingeschlossene Ladung Q<sub>ein</sub> und den Betrag der Feldstärke auf dem Zylindermantel.';
         steps = [
           'Eingeschlossene Ladung: Q<sub>ein</sub> = λ · l',
           resultLine(fQ, 'As'),
-          'Gauß: D · 2πρl = λ l (Deckel: D ⟂ dA, Beitrag null) ⇒ E = λ / (2π ε<sub>0</sub> ρ)',
+          'Gauß: D · 2πρl = λ l (Deckel: D ⟂ dA, Beitrag null) ⇒ E = ' + frac('λ', '2π ε<sub>0</sub> ρ') + '',
           'ρ = ' + si(rho, 'm'),
           resultLine(fE, 'V/m')
         ];
@@ -418,12 +436,12 @@ var Tasks = (function () {
         steps = [
           'Ladung pro Länge: λ = σ · 2πR',
           resultLine(fL, 'As/m'),
-          'Gauß mit koaxialem Zylinder (ρ > R): D · 2πρl = λ l ⇒ E = λ / (2π ε<sub>0</sub> ρ) (innen wäre E = 0)',
+          'Gauß mit koaxialem Zylinder (ρ > R): D · 2πρl = λ l ⇒ E = ' + frac('λ', '2π ε<sub>0</sub> ρ') + ' (innen wäre E = 0)',
           resultLine(fE2, 'V/m')
         ];
         fields = [fL, fE2];
       }
-      return { text: text, fields: fields, steps: steps };
+      return { text: text, fields: fields, steps: steps, figure: Fig.gaussZylinder(p, p.R * p.rhoFactor) };
     }
   };
 
@@ -458,14 +476,14 @@ var Tasks = (function () {
         ' wird vom Punkt 1 im Abstand r<sub>1</sub> = ' + show(p.r1, 'cm') + ' zum Punkt 2 im Abstand r<sub>2</sub> = ' + show(p.r2, 'cm') +
         ' von Q gebracht. Berechnen Sie die Potentiale φ<sub>1</sub>, φ<sub>2</sub> (Bezug φ(∞) = 0) und die Arbeit W<sub>12</sub>, die das Feld dabei an q verrichtet (mit Vorzeichen).';
       var steps = [
-        'Potential einer Punktladung: φ = Q / (4π ε<sub>0</sub> r)',
+        'Potential einer Punktladung: φ = ' + frac('Q', '4π ε<sub>0</sub> r'),
         resultLine(f1, 'V'),
         resultLine(f2, 'V'),
         'Spannung: U<sub>12</sub> = φ<sub>1</sub> − φ<sub>2</sub> = ' + si(U12, 'V'),
         'Arbeit des Feldes: W<sub>12</sub> = q · U<sub>12</sub>',
         resultLine(fW, 'J') + (W > 0 ? ' (Feld gibt Energie ab)' : ' (Arbeit muss von außen aufgebracht werden)')
       ];
-      return { text: text, fields: [f1, f2, fW], steps: steps };
+      return { text: text, fields: [f1, f2, fW], steps: steps, figure: Fig.potentialArbeit(p) };
     }
   };
 
@@ -487,7 +505,7 @@ var Tasks = (function () {
       var E1 = Phys.lineField(p.lambda, p.rho1, epsR);
 
       var fU = field('U', 'U<sub>12</sub>', U, ['V', 'kV']);
-      fU.mistakes.push(mistake(U / Math.LN10, 'formel', 'log₁₀ statt ln benutzt? Integration von 1/ρ ergibt den natürlichen Logarithmus.'));
+      fU.mistakes.push(mistake(U / Math.LN10, 'formel', 'log₁₀ statt ln benutzt? Integration von ' + frac('1', 'ρ') + ' ergibt den natürlichen Logarithmus.'));
       if (epsR !== 1) fU.mistakes.push(mistake(U * epsR, 'formel', 'ε<sub>r</sub> vergessen?'));
       var fE = field('E', 'E(ρ<sub>1</sub>)', E1, ['V/m', 'kV/m']);
       if (epsR !== 1) fE.mistakes.push(mistake(E1 * epsR, 'formel', 'ε<sub>r</sub> vergessen?'));
@@ -495,13 +513,13 @@ var Tasks = (function () {
       var text = 'Eine sehr lange Linienladung λ = ' + show(p.lambda, 'nAs/m') + ' befindet sich ' + mediumText(epsR) +
         '. Berechnen Sie die Feldstärke im Abstand ρ<sub>1</sub> = ' + show(p.rho1, 'mm') + ' und die Spannung U<sub>12</sub> zwischen ρ<sub>1</sub> und ρ<sub>2</sub> = ' + show(p.rho2, 'cm') + '.';
       var steps = [
-        'Gauß, Linienladung: E = λ / (2π ε<sub>0</sub> ε<sub>r</sub> ρ)',
+        'Gauß, Linienladung: E = ' + frac('λ', '2π ε<sub>0</sub> ε<sub>r</sub> ρ'),
         resultLine(fE, 'V/m'),
-        'Spannung: U<sub>12</sub> = ∫ E dρ von ρ<sub>1</sub> bis ρ<sub>2</sub> = λ / (2π ε<sub>0</sub> ε<sub>r</sub>) · ln(ρ<sub>2</sub>/ρ<sub>1</sub>)',
-        'ln(ρ<sub>2</sub>/ρ<sub>1</sub>) = ln(' + fmt(p.rho2 / p.rho1) + ') = ' + fmt(Math.log(p.rho2 / p.rho1)),
+        'Spannung: U<sub>12</sub> = ' + integral('ρ<sub>1</sub>', 'ρ<sub>2</sub>') + ' E dρ = ' + frac('λ', '2π ε<sub>0</sub> ε<sub>r</sub>') + ' · ln ' + frac('ρ<sub>2</sub>', 'ρ<sub>1</sub>'),
+        'ln ' + frac('ρ<sub>2</sub>', 'ρ<sub>1</sub>') + ' = ln(' + fmt(p.rho2 / p.rho1) + ') = ' + fmt(Math.log(p.rho2 / p.rho1)),
         resultLine(fU, 'V')
       ];
-      return { text: text, fields: [fE, fU], steps: steps };
+      return { text: text, fields: [fE, fU], steps: steps, figure: Fig.linienSpannung(p) };
     }
   };
 
@@ -531,9 +549,9 @@ var Tasks = (function () {
       fC.mistakes.push(mistake(Phys.parallelC(C1, C2), 'formel', 'Parallel statt Reihe gerechnet? Das Feld geht durch beide Schichten nacheinander: Reihe.'));
       var homog = p.U / (p.d1 + p.d2);
       var fEL = field('EL', 'E<sub>Luft</sub>', EL, ['V/m', 'kV/m', 'MV/m']);
-      fEL.mistakes.push(mistake(homog, 'formel', 'U/d gilt hier nicht: Das Feld ist in den Schichten verschieden groß, stetig ist D.'));
+      fEL.mistakes.push(mistake(homog, 'formel', frac('U', 'd') + ' gilt hier nicht: Das Feld ist in den Schichten verschieden groß, stetig ist D.'));
       var fED = field('ED', 'E<sub>Diel</sub>', ED, [fEL.unit]);
-      fED.mistakes.push(mistake(homog, 'formel', 'U/d gilt hier nicht: Das Feld ist in den Schichten verschieden groß, stetig ist D.'));
+      fED.mistakes.push(mistake(homog, 'formel', frac('U', 'd') + ' gilt hier nicht: Das Feld ist in den Schichten verschieden groß, stetig ist D.'));
 
       var text = 'Ein Plattenkondensator (A = ' + show(p.A, 'cm²') + ') liegt an U = ' + show(p.U, 'V') +
         '. Zwischen den Platten liegen parallel zu den Platten zwei Schichten: eine Luftschicht der Dicke d<sub>1</sub> = ' + show(p.d1, 'mm') +
@@ -541,16 +559,16 @@ var Tasks = (function () {
         '. Berechnen Sie die Kapazität C und die Feldstärken in der Luft und im Dielektrikum.';
       var steps = [
         'Feld geht DURCH die Grenzfläche ⇒ zwei Kondensatoren in Reihe, D ist stetig.',
-        'C<sub>1</sub> = ε<sub>0</sub>A/d<sub>1</sub> = ' + si(C1, 'F') + ', C<sub>2</sub> = ε<sub>0</sub>ε<sub>r</sub>A/d<sub>2</sub> = ' + si(C2, 'F'),
-        'Reihe: C = C<sub>1</sub>C<sub>2</sub>/(C<sub>1</sub> + C<sub>2</sub>)',
+        'C<sub>1</sub> = ' + frac('ε<sub>0</sub>A', 'd<sub>1</sub>') + ' = ' + si(C1, 'F') + ', C<sub>2</sub> = ' + frac('ε<sub>0</sub>ε<sub>r</sub>A', 'd<sub>2</sub>') + ' = ' + si(C2, 'F'),
+        'Reihe: C = ' + frac('C<sub>1</sub>C<sub>2</sub>', 'C<sub>1</sub> + C<sub>2</sub>'),
         resultLine(fC, 'F'),
         'Q = C U = ' + si(Q, 'As'),
-        'D = Q/A = ' + si(D, 'As/m²') + ' (in beiden Schichten gleich)',
-        'E<sub>Luft</sub> = D/ε<sub>0</sub>: ' + resultLine(fEL, 'V/m'),
-        'E<sub>Diel</sub> = D/(ε<sub>0</sub>ε<sub>r</sub>): ' + resultLine(fED, 'V/m'),
+        'D = ' + frac('Q', 'A') + ' = ' + si(D, 'As/m²') + ' (in beiden Schichten gleich)',
+        'E<sub>Luft</sub> = ' + frac('D', 'ε<sub>0</sub>') + ': ' + resultLine(fEL, 'V/m'),
+        'E<sub>Diel</sub> = ' + frac('D', 'ε<sub>0</sub>ε<sub>r</sub>') + ': ' + resultLine(fED, 'V/m'),
         'Kontrolle: E<sub>Luft</sub>d<sub>1</sub> + E<sub>Diel</sub>d<sub>2</sub> = ' + si(EL * p.d1 + ED * p.d2, 'V')
       ];
-      return { text: text, fields: [fC, fEL, fED], steps: steps };
+      return { text: text, fields: [fC, fEL, fED], steps: steps, figure: Fig.schichtReihe(p) };
     }
   };
 
@@ -587,15 +605,15 @@ var Tasks = (function () {
         '. ' + fmt(p.frac * 100) + ' % der Plattenfläche sind über die ganze Dicke mit einem Dielektrikum (ε<sub>r</sub> = ' + p.epsR + ') gefüllt, der Rest ist Luft. ' +
         'Berechnen Sie die Kapazität C, die Ladung Q und die Verschiebungsdichte D im Dielektrikum.';
       var steps = [
-        'Feld läuft ENTLANG der Grenzfläche ⇒ zwei Kondensatoren parallel, E ist stetig: E = U/d = ' + si(E, 'V/m'),
+        'Feld läuft ENTLANG der Grenzfläche ⇒ zwei Kondensatoren parallel, E ist stetig: E = ' + frac('U', 'd') + ' = ' + si(E, 'V/m'),
         'A<sub>Diel</sub> = ' + si(AD, 'm²') + ', A<sub>Luft</sub> = ' + si(AL, 'm²'),
-        'C<sub>Diel</sub> = ε<sub>0</sub>ε<sub>r</sub>A<sub>Diel</sub>/d = ' + si(CD, 'F') + ', C<sub>Luft</sub> = ε<sub>0</sub>A<sub>Luft</sub>/d = ' + si(CL, 'F'),
+        'C<sub>Diel</sub> = ' + frac('ε<sub>0</sub>ε<sub>r</sub>A<sub>Diel</sub>', 'd') + ' = ' + si(CD, 'F') + ', C<sub>Luft</sub> = ' + frac('ε<sub>0</sub>A<sub>Luft</sub>', 'd') + ' = ' + si(CL, 'F'),
         'Parallel: C = C<sub>Diel</sub> + C<sub>Luft</sub>',
         resultLine(fC, 'F'),
         'Q = C U: ' + resultLine(fQ, 'As'),
         'D<sub>Diel</sub> = ε<sub>0</sub>ε<sub>r</sub>E: ' + resultLine(fD, 'As/m²')
       ];
-      return { text: text, fields: [fC, fQ, fD], steps: steps };
+      return { text: text, fields: [fC, fQ, fD], steps: steps, figure: Fig.schichtParallel(p) };
     }
   };
 
@@ -618,22 +636,22 @@ var Tasks = (function () {
       var Emax = Phys.pointField(Q, p.ri, epsR);          // größte Feldstärke am Innenradius
 
       var fC = field('C', 'C', C, ['pF', 'nF']);
-      fC.mistakes.push(mistake(4 * Math.PI * Phys.eps(epsR) * p.ri, 'formel', 'Nur die Kapazität einer Einzelkugel 4πεr<sub>i</sub>? Beim Kugelkondensator gilt C = 4πε r<sub>i</sub>r<sub>a</sub>/(r<sub>a</sub> − r<sub>i</sub>).'));
+      fC.mistakes.push(mistake(4 * Math.PI * Phys.eps(epsR) * p.ri, 'formel', 'Nur die Kapazität einer Einzelkugel 4πεr<sub>i</sub>? Beim Kugelkondensator gilt C = 4πε · ' + frac('r<sub>i</sub>r<sub>a</sub>', 'r<sub>a</sub> − r<sub>i</sub>') + '.'));
       var fE = field('Emax', 'E<sub>max</sub>', Emax, ['V/m', 'kV/m', 'MV/m']);
       fE.mistakes.push(mistake(Phys.pointField(Q, p.ra, epsR), 'formel', 'Feldstärke am Außenradius berechnet? Am größten ist E innen (bei r<sub>i</sub>).'));
-      fE.mistakes.push(mistake(p.U / (p.ra - p.ri), 'formel', 'U/d gilt nur im homogenen Feld. Im Kugelkondensator ist E ∝ 1/r².'));
+      fE.mistakes.push(mistake(p.U / (p.ra - p.ri), 'formel', frac('U', 'd') + ' gilt nur im homogenen Feld. Im Kugelkondensator ist E ∝ ' + frac('1', 'r²') + '.'));
 
       var text = 'Ein Kugelkondensator besteht aus einer Innenkugel (r<sub>i</sub> = ' + show(p.ri, 'cm') + ') und einer konzentrischen Außenkugel (r<sub>a</sub> = ' +
         show(p.ra, 'cm') + '), der Zwischenraum ist ' + (epsR === 1 ? 'Luft (ε<sub>r</sub> = 1)' : 'mit einem Dielektrikum ε<sub>r</sub> = ' + epsR + ' gefüllt') +
         '. Er liegt an der Spannung U = ' + show(p.U, p.U >= 1000 ? 'kV' : 'V') + '. Berechnen Sie die Kapazität C und die größte Feldstärke E<sub>max</sub>.';
       var steps = [
-        'Kugelkondensator: C = 4π ε<sub>0</sub> ε<sub>r</sub> · r<sub>i</sub> r<sub>a</sub> / (r<sub>a</sub> − r<sub>i</sub>)',
+        'Kugelkondensator: C = 4π ε<sub>0</sub> ε<sub>r</sub> · ' + frac('r<sub>i</sub> r<sub>a</sub>', 'r<sub>a</sub> − r<sub>i</sub>'),
         resultLine(fC, 'F'),
         'Q = C U = ' + si(Q, 'As'),
-        'Gauß: E(r) = Q / (4π ε<sub>0</sub> ε<sub>r</sub> r²), am größten bei r = r<sub>i</sub>',
+        'Gauß: E(r) = ' + frac('Q', '4π ε<sub>0</sub> ε<sub>r</sub> r²') + ', am größten bei r = r<sub>i</sub>',
         resultLine(fE, 'V/m')
       ];
-      return { text: text, fields: [fC, fE], steps: steps };
+      return { text: text, fields: [fC, fE], steps: steps, figure: Fig.kugelkondensator(p, 'U = ' + Fig.val(p.U, p.U >= 1000 ? 'kV' : 'V', p.U >= 1000 ? 1e3 : 1)) };
     }
   };
 
@@ -660,19 +678,19 @@ var Tasks = (function () {
       fC.mistakes.push(mistake(C * Math.LN10, 'formel', 'log₁₀ statt ln benutzt?'));
       var fE = field('Emax', 'E<sub>max</sub>', Emax, ['V/m', 'kV/m', 'MV/m']);
       fE.mistakes.push(mistake(Phys.lineField(lambda, p.ra, epsR), 'formel', 'Feldstärke am Außenleiter berechnet? Am größten ist E am Innenleiter.'));
-      fE.mistakes.push(mistake(p.U / (p.ra - p.ri), 'formel', 'U/d gilt nur im homogenen Feld. Im Zylinderkondensator ist E ∝ 1/ρ.'));
+      fE.mistakes.push(mistake(p.U / (p.ra - p.ri), 'formel', frac('U', 'd') + ' gilt nur im homogenen Feld. Im Zylinderkondensator ist E ∝ ' + frac('1', 'ρ') + '.'));
 
       var text = 'Ein Koaxialkabel der Länge l = ' + show(p.l, 'cm') + ' hat einen Innenleiter mit Radius r<sub>i</sub> = ' + show(p.ri, 'mm') +
         ' und einen Außenleiter mit Innenradius r<sub>a</sub> = ' + show(p.ra, 'mm') + '. Isolation: ' + (epsR === 1 ? 'Luft' : 'ε<sub>r</sub> = ' + epsR) +
         '. Zwischen den Leitern liegt U = ' + show(p.U, 'V') + '. Berechnen Sie die Kapazität C und die größte Feldstärke E<sub>max</sub>.';
       var steps = [
-        'Zylinderkondensator: C = 2π ε<sub>0</sub> ε<sub>r</sub> l / ln(r<sub>a</sub>/r<sub>i</sub>), ln(' + fmt(p.ra / p.ri) + ') = ' + fmt(Math.log(p.ra / p.ri)),
+        'Zylinderkondensator: C = ' + frac('2π ε<sub>0</sub> ε<sub>r</sub> l', 'ln(r<sub>a</sub>/r<sub>i</sub>)') + ', ln(' + fmt(p.ra / p.ri) + ') = ' + fmt(Math.log(p.ra / p.ri)),
         resultLine(fC, 'F'),
-        'Ladung pro Länge: λ = C U / l = ' + si(lambda, 'As/m'),
-        'Gauß: E(ρ) = λ / (2π ε<sub>0</sub> ε<sub>r</sub> ρ), am größten bei ρ = r<sub>i</sub>',
-        resultLine(fE, 'V/m') + ' (gleichwertig: E<sub>max</sub> = U / (r<sub>i</sub> ln(r<sub>a</sub>/r<sub>i</sub>)))'
+        'Ladung pro Länge: λ = ' + frac('C U', 'l') + ' = ' + si(lambda, 'As/m'),
+        'Gauß: E(ρ) = ' + frac('λ', '2π ε<sub>0</sub> ε<sub>r</sub> ρ') + ', am größten bei ρ = r<sub>i</sub>',
+        resultLine(fE, 'V/m') + ' (gleichwertig: E<sub>max</sub> = ' + frac('U', 'r<sub>i</sub> ln(r<sub>a</sub>/r<sub>i</sub>)') + ')'
       ];
-      return { text: text, fields: [fC, fE], steps: steps };
+      return { text: text, fields: [fC, fE], steps: steps, figure: Fig.zylinderkondensator(p) };
     }
   };
 
@@ -703,20 +721,20 @@ var Tasks = (function () {
         var E1 = U1 / p.d;
         var W1 = Phys.energyQC(Q0, C1);
         var fU = field('U1', 'U<sub>neu</sub>', U1, ['V', 'kV']);
-        fU.mistakes.push(mistake(p.U0 * p.epsR, 'formel', 'Richtung verwechselt: Mit Dielektrikum steigt C, bei festem Q sinkt U = Q/C.'));
+        fU.mistakes.push(mistake(p.U0 * p.epsR, 'formel', 'Richtung verwechselt: Mit Dielektrikum steigt C, bei festem Q sinkt U = ' + frac('Q', 'C') + '.'));
         fU.mistakes.push(mistake(p.U0, 'formel', 'Abgeklemmt heißt: Q bleibt fest, nicht U.'));
         var fE = field('E1', 'E<sub>neu</sub>', E1, ['V/m', 'kV/m', 'MV/m']);
-        fE.mistakes.push(mistake(p.U0 / p.d, 'formel', 'Abgeklemmt: D = Q/A bleibt fest, E = D/(ε<sub>0</sub>ε<sub>r</sub>) sinkt.'));
+        fE.mistakes.push(mistake(p.U0 / p.d, 'formel', 'Abgeklemmt: D = ' + frac('Q', 'A') + ' bleibt fest, E = ' + frac('D', 'ε<sub>0</sub>ε<sub>r</sub>') + ' sinkt.'));
         var fW = field('W1', 'W<sub>neu</sub>', W1, ['nJ', 'µJ', 'mJ']);
-        fW.mistakes.push(mistake(Phys.energyQC(Q0, C0) * p.epsR, 'formel', 'Bei festem Q gilt W = Q²/(2C): größeres C, kleinere Energie.'));
+        fW.mistakes.push(mistake(Phys.energyQC(Q0, C0) * p.epsR, 'formel', 'Bei festem Q gilt W = ' + frac('Q²', '2C') + ': größeres C, kleinere Energie.'));
         ask = 'Danach wird er von der Quelle getrennt und anschließend vollständig mit einem Dielektrikum (ε<sub>r</sub> = ' + p.epsR +
           ') gefüllt. Berechnen Sie die neue Spannung U<sub>neu</sub>, die neue Feldstärke E<sub>neu</sub> und die neue Energie W<sub>neu</sub>.';
         steps = [
-          'Vorher: C<sub>0</sub> = ε<sub>0</sub>A/d = ' + si(C0, 'F') + ', Q = C<sub>0</sub>U<sub>0</sub> = ' + si(Q0, 'As'),
-          'Abgeklemmt ⇒ Q bleibt fest (und D = Q/A). Nachher: C = ε<sub>r</sub>C<sub>0</sub> = ' + si(C1, 'F'),
-          'U<sub>neu</sub> = Q/C = U<sub>0</sub>/ε<sub>r</sub>: ' + resultLine(fU, 'V'),
-          'E<sub>neu</sub> = U<sub>neu</sub>/d: ' + resultLine(fE, 'V/m'),
-          'W<sub>neu</sub> = Q²/(2C) = W<sub>0</sub>/ε<sub>r</sub>: ' + resultLine(fW, 'J')
+          'Vorher: C<sub>0</sub> = ' + frac('ε<sub>0</sub>A', 'd') + ' = ' + si(C0, 'F') + ', Q = C<sub>0</sub>U<sub>0</sub> = ' + si(Q0, 'As'),
+          'Abgeklemmt ⇒ Q bleibt fest (und D = ' + frac('Q', 'A') + '). Nachher: C = ε<sub>r</sub>C<sub>0</sub> = ' + si(C1, 'F'),
+          'U<sub>neu</sub> = ' + frac('Q', 'C') + ' = ' + frac('U<sub>0</sub>', 'ε<sub>r</sub>') + ': ' + resultLine(fU, 'V'),
+          'E<sub>neu</sub> = ' + frac('U<sub>neu</sub>', 'd') + ': ' + resultLine(fE, 'V/m'),
+          'W<sub>neu</sub> = ' + frac('Q²', '2C') + ' = ' + frac('W<sub>0</sub>', 'ε<sub>r</sub>') + ': ' + resultLine(fW, 'J')
         ];
         fields = [fU, fE, fW];
       } else {
@@ -728,21 +746,135 @@ var Tasks = (function () {
         fQ.mistakes.push(mistake(Q0 / p.epsR, 'formel', 'Richtung verwechselt: Bei fester Spannung steigt Q = CU mit C.'));
         fQ.mistakes.push(mistake(Q0, 'formel', 'An der Quelle bleibt U fest, nicht Q.'));
         var fE2 = field('E1', 'E<sub>neu</sub>', E, ['V/m', 'kV/m', 'MV/m']);
-        fE2.mistakes.push(mistake(E / p.epsR, 'formel', 'An der Quelle ist E = U/d fest, das Dielektrikum ändert E nicht.'));
+        fE2.mistakes.push(mistake(E / p.epsR, 'formel', 'An der Quelle ist E = ' + frac('U', 'd') + ' fest, das Dielektrikum ändert E nicht.'));
         var fW2 = field('W1', 'W<sub>neu</sub>', Wq, ['nJ', 'µJ', 'mJ']);
         fW2.mistakes.push(mistake(Phys.energyCU(C0, p.U0) / p.epsR, 'formel', 'Bei fester Spannung gilt W = ½CU²: größeres C, größere Energie.'));
         ask = 'Er bleibt an der Quelle angeschlossen und wird vollständig mit einem Dielektrikum (ε<sub>r</sub> = ' + p.epsR +
           ') gefüllt. Berechnen Sie die neue Ladung Q<sub>neu</sub>, die neue Feldstärke E<sub>neu</sub> und die neue Energie W<sub>neu</sub>.';
         steps = [
-          'Vorher: C<sub>0</sub> = ε<sub>0</sub>A/d = ' + si(C0, 'F'),
-          'An der Quelle ⇒ U bleibt fest (und damit E = U/d). Nachher: C = ε<sub>r</sub>C<sub>0</sub> = ' + si(C1, 'F'),
+          'Vorher: C<sub>0</sub> = ' + frac('ε<sub>0</sub>A', 'd') + ' = ' + si(C0, 'F'),
+          'An der Quelle ⇒ U bleibt fest (und damit E = ' + frac('U', 'd') + '). Nachher: C = ε<sub>r</sub>C<sub>0</sub> = ' + si(C1, 'F'),
           'Q<sub>neu</sub> = C U<sub>0</sub>: ' + resultLine(fQ, 'As'),
-          'E<sub>neu</sub> = U<sub>0</sub>/d: ' + resultLine(fE2, 'V/m'),
+          'E<sub>neu</sub> = ' + frac('U<sub>0</sub>', 'd') + ': ' + resultLine(fE2, 'V/m'),
           'W<sub>neu</sub> = ½ C U<sub>0</sub>² = ε<sub>r</sub>W<sub>0</sub>: ' + resultLine(fW2, 'J')
         ];
         fields = [fQ, fE2, fW2];
       }
-      return { text: intro + ask, fields: fields, steps: steps };
+      return { text: intro + ask, fields: fields, steps: steps, figure: Fig.dielektrikum(p) };
+    }
+  };
+
+  // ---------- Ladungsanordnung auf Quadrat/Dreieck (Werte nur in der Abbildung) ----------
+  // Stil der Altklausuren: Feld + Potential im Mittelpunkt oder Kraft auf eine Ladung.
+  CALC.anordnung = {
+    title: 'Ladungsanordnung (Abbildung)',
+    params: function (rng) {
+      var shape = rng.pick(['quadrat', 'dreieck']);
+      var n = shape === 'quadrat' ? 4 : 3;
+      var Q = [];
+      for (var i = 0; i < n; i++) Q.push(rng.sign() * rng.pick([1, 2, 3, 4, 5]) * 1e-9);
+      var question = rng.pick(['feld', 'kraft']);
+      // Beim Quadrat und der Feld-Frage bleibt manchmal eine Ecke leer
+      if (shape === 'quadrat' && question === 'feld' && rng.next() < 0.4) Q[rng.randInt(0, 3)] = 0;
+      return { shape: shape, a: rng.pick([2, 3, 4, 5, 6]) * 1e-2, Q: Q, question: question };
+    },
+    build: function (p) {
+      var a = p.a;
+      var corners;     // Ecken gegen den Uhrzeigersinn, Ursprung im Mittelpunkt M
+      var center;
+      var rCenter;     // Abstand Ecke–Mittelpunkt
+      if (p.shape === 'quadrat') {
+        corners = [{ x: -a / 2, y: -a / 2 }, { x: a / 2, y: -a / 2 }, { x: a / 2, y: a / 2 }, { x: -a / 2, y: a / 2 }];
+        center = { x: 0, y: 0 };
+        rCenter = a / Math.SQRT2;                       // halbe Diagonale
+      } else {
+        var hgt = a * Math.sqrt(3) / 2;
+        corners = [{ x: -a / 2, y: -hgt / 3 }, { x: a / 2, y: -hgt / 3 }, { x: 0, y: 2 * hgt / 3 }];
+        center = { x: 0, y: 0 };                        // Schwerpunkt
+        rCenter = a / Math.sqrt(3);
+      }
+      for (var i = 0; i < corners.length; i++) {
+        corners[i].Q = p.Q[i];
+        corners[i].label = 'Q_' + (i + 1) + (p.Q[i] === 0 ? '' : ' = ' + Fig.qText(p.Q[i]));
+      }
+      var shapeText = p.shape === 'quadrat' ? 'den Ecken eines Quadrats' : 'den Ecken eines gleichseitigen Dreiecks';
+      var units = ['V/m', 'kV/m', 'MV/m'];
+      var fields, steps, text, figure;
+      var cm = function (v) { return fmt(v / 1e-2) + NB + 'cm'; };
+
+      if (p.question === 'feld') {
+        // Superposition aller Felder im Mittelpunkt, Potentiale addieren sich als Skalare
+        var E = { x: 0, y: 0 };
+        var sumAbs = 0;
+        var phi = 0;
+        var phiAbs = 0;
+        steps = [
+          'Abstand jeder Ecke vom Mittelpunkt: r = ' + (p.shape === 'quadrat' ? frac('a', '√2') : frac('a', '√3')) + ' = ' + si(rCenter, 'm'),
+          'Feld der Ladung i in M: <span class="vec">E</span><sub>i</sub> = ' + frac('Q<sub>i</sub>', '4π ε<sub>0</sub> r²') + ' · ' + frac('M − Ecke<sub>i</sub>', 'r') + ', Potential φ<sub>i</sub> = ' + frac('Q<sub>i</sub>', '4π ε<sub>0</sub> r')
+        ];
+        for (var k = 0; k < corners.length; k++) {
+          var c = corners[k];
+          if (c.Q === 0) continue;
+          var Ei = Phys.pointFieldVec(c.Q, c.x, c.y, center.x, center.y);
+          var phii = Phys.pointPotential(c.Q, rCenter);
+          E.x += Ei.x;
+          E.y += Ei.y;
+          sumAbs += Math.hypot(Ei.x, Ei.y);
+          phi += phii;
+          phiAbs += Math.abs(phii);
+          steps.push('Q<sub>' + (k + 1) + '</sub> = ' + showSigned(c.Q, 'nAs') + ': <span class="vec">E</span><sub>' + (k + 1) + '</sub> = (' + si(Ei.x, 'V/m') + ' | ' + si(Ei.y, 'V/m') + '), φ<sub>' + (k + 1) + '</sub> = ' + si(phii, 'V'));
+        }
+        var mag = Math.hypot(E.x, E.y);
+        // keine (fast) verschwindenden Ergebnisse
+        if (mag === 0 || Math.abs(E.x) < 0.03 * mag || Math.abs(E.y) < 0.03 * mag || Math.abs(phi) < 0.03 * phiAbs) return null;
+
+        var fEx = field('Ex', 'E<sub>x</sub>', E.x, units);
+        var fEy = field('Ey', 'E<sub>y</sub>', E.y, [fEx.unit]);
+        fEx.mistakes.push(mistake(sumAbs, 'formel', 'Beträge addiert? Feldstärken sind Vektoren: komponentenweise addieren.'));
+        fEy.mistakes.push(mistake(sumAbs, 'formel', 'Beträge addiert? Feldstärken sind Vektoren: komponentenweise addieren.'));
+        var fPhi = field('phi', 'φ<sub>M</sub>', phi, ['V', 'kV']);
+        fPhi.mistakes.push(mistake(phi * rCenter / a, 'formel', 'Abstand Ecke–Mittelpunkt ist ' + (p.shape === 'quadrat' ? 'a/√2 (halbe Diagonale)' : 'a/√3') + ', nicht a.'));
+        fPhi.mistakes.push(mistake(phiAbs, 'formel', 'Vorzeichen der Ladungen vergessen? Potentiale addieren sich mit Vorzeichen.'));
+        steps.push('Superposition (Vektoren): ' + resultLine(fEx, 'V/m') + ', ' + resultLine(fEy, 'V/m'));
+        steps.push('Potentiale addieren sich als Zahlen (mit Vorzeichen): ' + resultLine(fPhi, 'V'));
+        fields = [fEx, fEy, fPhi];
+        text = 'Punktladungen sitzen im Vakuum auf ' + shapeText + ' (Werte siehe Abbildung). Berechnen Sie im Mittelpunkt M die Komponenten E<sub>x</sub> und E<sub>y</sub> der elektrischen Feldstärke ' +
+          'sowie das Potential φ<sub>M</sub> (Bezug φ(∞) = 0). Die Achsenrichtungen sind in der Abbildung angegeben.';
+        figure = Fig.anordnung(corners, { x: center.x, y: center.y, label: 'M' }, a,
+          { dimFrom: 0, dimTo: 1, origin: center });
+      } else {
+        // Kraft auf die Ladung in der letzten Ecke (oben rechts bzw. Spitze)
+        var t = corners.length - 1;
+        var target = corners[t];
+        var F = { x: 0, y: 0 };
+        var sumAbsF = 0;
+        steps = ['Kraft von Ladung i auf Q<sub>' + (t + 1) + '</sub> (Coulomb, vektoriell): <span class="vec">F</span><sub>i</sub> = ' + frac('Q<sub>i</sub> Q<sub>' + (t + 1) + '</sub>', '4π ε<sub>0</sub> r<sub>i</sub>²') + ' · ' + frac('Ziel − Ecke<sub>i</sub>', 'r<sub>i</sub>')];
+        for (var j = 0; j < t; j++) {
+          var cj = corners[j];
+          var rij = Math.hypot(target.x - cj.x, target.y - cj.y);
+          // F = Q_ziel · E_i(Ziel)
+          var Ej = Phys.pointFieldVec(cj.Q, cj.x, cj.y, target.x, target.y);
+          var Fj = { x: target.Q * Ej.x, y: target.Q * Ej.y };
+          F.x += Fj.x;
+          F.y += Fj.y;
+          sumAbsF += Math.hypot(Fj.x, Fj.y);
+          steps.push('von Q<sub>' + (j + 1) + '</sub> = ' + showSigned(cj.Q, 'nAs') + ' (r = ' + si(rij, 'm') + '): <span class="vec">F</span> = (' + si(Fj.x, 'N') + ' | ' + si(Fj.y, 'N') + ')');
+        }
+        var magF = Math.hypot(F.x, F.y);
+        if (magF === 0 || Math.abs(F.x) < 0.03 * magF || Math.abs(F.y) < 0.03 * magF) return null;
+
+        var fFx = field('Fx', 'F<sub>x</sub>', F.x, ['N', 'mN', 'µN']);
+        var fFy = field('Fy', 'F<sub>y</sub>', F.y, [fFx.unit]);
+        fFx.mistakes.push(mistake(sumAbsF, 'formel', 'Beträge addiert? Kräfte sind Vektoren: komponentenweise addieren.'));
+        fFy.mistakes.push(mistake(sumAbsF, 'formel', 'Beträge addiert? Kräfte sind Vektoren: komponentenweise addieren.'));
+        steps.push('Superposition: ' + resultLine(fFx, 'N') + ', ' + resultLine(fFy, 'N') + ' (Betrag ' + si(magF, 'N') + ')');
+        if (p.shape === 'quadrat') steps.splice(1, 0, 'Abstände: Seite a = ' + cm(a) + ', Diagonale a√2 = ' + si(a * Math.SQRT2, 'm'));
+        fields = [fFx, fFy];
+        text = 'Punktladungen sitzen im Vakuum auf ' + shapeText + ' (Werte siehe Abbildung). Berechnen Sie die Komponenten F<sub>x</sub> und F<sub>y</sub> der Gesamtkraft auf die Ladung Q<sub>' + (t + 1) +
+          '</sub>. Die Achsenrichtungen sind in der Abbildung angegeben.';
+        figure = Fig.anordnung(corners, null, a, { dimFrom: 0, dimTo: 1, origin: target });
+      }
+      return { text: text, fields: fields, steps: steps, figure: figure };
     }
   };
 
@@ -773,8 +905,8 @@ var Tasks = (function () {
     den = den / g;
     if (num === den) return 'bleibt gleich';
     if (den === 1) return 'wird ' + num + '-mal so groß';
-    if (num === 1) return 'sinkt auf 1/' + den + ' des ursprünglichen Werts';
-    return 'ändert sich um den Faktor ' + num + '/' + den;
+    if (num === 1) return 'sinkt auf ' + frac('1', den) + ' des ursprünglichen Werts';
+    return 'ändert sich um den Faktor ' + frac(num, den);
   }
 
   // --- Einheiten ---
@@ -783,7 +915,7 @@ var Tasks = (function () {
     gen: function (rng) {
       return makeMC(rng, 'Welche Einheit hat die Kapazität C (1 Farad)?',
         'As/V', ['V/As', 'As·V', 'As/(Vm)'],
-        'C = Q/U, also [C] = As/V = F.');
+        'C = ' + frac('Q', 'U') + ', also [C] = ' + frac('As', 'V') + ' = F.');
     }
   };
 
@@ -792,7 +924,7 @@ var Tasks = (function () {
     gen: function (rng) {
       return makeMC(rng, 'Welche Einheit hat die elektrische Feldkonstante ε<sub>0</sub>?',
         'As/(Vm)', ['Vm/As', 'As/V', 'V/(Asm)'],
-        'D = ε<sub>0</sub>E ⇒ [ε<sub>0</sub>] = (As/m²)/(V/m) = As/(Vm).');
+        'D = ε<sub>0</sub>E ⇒ [ε<sub>0</sub>] = ' + frac('As/m²', 'V/m') + ' = ' + frac('As', 'Vm') + '.');
     }
   };
 
@@ -811,13 +943,13 @@ var Tasks = (function () {
     gen: function (rng) {
       var n = rng.pick([2, 3, 4, 5]);
       var bigger = rng.next() < 0.5;
-      var text = 'Der Abstand zweier Punktladungen wird ' + (bigger ? 'auf das ' + n + '-fache vergrößert' : 'auf 1/' + n + ' verkleinert') +
+      var text = 'Der Abstand zweier Punktladungen wird ' + (bigger ? 'auf das ' + n + '-fache vergrößert' : 'auf ' + frac('1', n) + ' verkleinert') +
         '. Wie ändert sich der Betrag der Coulomb-Kraft?';
       var correct = bigger ? factorText(1, n * n) : factorText(n * n, 1);
       var wrongs = bigger
         ? [factorText(1, n), factorText(n, 1), factorText(n * n, 1)]
         : [factorText(n, 1), factorText(1, n), factorText(1, n * n)];
-      return makeMC(rng, text, correct, wrongs, 'F ∝ 1/r²: Faktor ' + n + ' im Abstand ergibt Faktor ' + (n * n) + ' in der Kraft (umgekehrt).');
+      return makeMC(rng, text, correct, wrongs, 'F ∝ ' + frac('1', 'r²') + ': Faktor ' + n + ' im Abstand ergibt Faktor ' + (n * n) + ' in der Kraft (umgekehrt).');
     }
   };
 
@@ -827,7 +959,7 @@ var Tasks = (function () {
       var n = rng.pick([2, 3, 4, 5]);
       var text = 'Der Plattenabstand eines Plattenkondensators wird auf das ' + n + '-fache vergrößert. Wie ändert sich die Kapazität?';
       return makeMC(rng, text, factorText(1, n), [factorText(n, 1), factorText(1, n * n), factorText(1, 1)],
-        'C = εA/d ⇒ C ∝ 1/d.');
+        'C = ' + frac('εA', 'd') + ' ⇒ C ∝ ' + frac('1', 'd') + '.');
     }
   };
 
@@ -839,7 +971,7 @@ var Tasks = (function () {
       var text = 'Ein geladener Plattenkondensator wird von der Quelle getrennt (abgeklemmt). Danach wird der Plattenabstand auf das ' + n +
         '-fache vergrößert. Wie ändert sich die gespeicherte Energie?';
       return makeMC(rng, text, factorText(n, 1), [factorText(1, n), factorText(n * n, 1), factorText(1, 1)],
-        'Q bleibt fest, C sinkt auf 1/' + n + '. W = Q²/(2C) ⇒ W wird ' + n + '-mal so groß. Die Differenz ist die beim Auseinanderziehen hineingesteckte Arbeit.');
+        'Q bleibt fest, C sinkt auf ' + frac('1', n) + '. W = ' + frac('Q²', '2C') + ' ⇒ W wird ' + n + '-mal so groß. Die Differenz ist die beim Auseinanderziehen hineingesteckte Arbeit.');
     }
   };
 
@@ -900,7 +1032,7 @@ var Tasks = (function () {
     gen: function (rng) {
       return makeMC(rng, 'Welche Einheit hat die elektrische Feldstärke E?',
         'V/m', ['V·m', 'As/m²', 'Vs/m'],
-        'E = U/d ⇒ [E] = V/m (gleichwertig N/As, da F = qE).');
+        'E = ' + frac('U', 'd') + ' ⇒ [E] = V/m (gleichwertig N/As, da F = qE).');
     }
   };
 
@@ -909,7 +1041,7 @@ var Tasks = (function () {
     gen: function (rng) {
       return makeMC(rng, 'Welche Einheit hat die Energiedichte w des elektrischen Feldes?',
         'J/m³ (= Ws/m³)', ['J/m²', 'W/m³', 'V/m³'],
-        'w = ½εE² ⇒ As/(Vm) · V²/m² = VAs/m³ = J/m³.');
+        'w = ½εE² ⇒ ' + frac('As', 'Vm') + ' · ' + frac('V²', 'm²') + ' = ' + frac('VAs', 'm³') + ' = ' + frac('J', 'm³') + '.');
     }
   };
 
@@ -922,7 +1054,7 @@ var Tasks = (function () {
       return factorMC(rng, 'Ein Plattenkondensator bleibt an einer Spannungsquelle angeschlossen. Der Plattenabstand wird auf das ' + n +
         '-fache vergrößert. Wie ändert sich die gespeicherte Energie?',
         [1, n], [[n, 1], [1, n * n], [1, 1], [n * n, 1]],
-        'U bleibt fest, C sinkt auf 1/' + n + '. W = ½CU² ⇒ W sinkt auf 1/' + n + '.');
+        'U bleibt fest, C sinkt auf ' + frac('1', n) + '. W = ½CU² ⇒ W sinkt auf ' + frac('1', n) + '.');
     }
   };
 
@@ -934,7 +1066,7 @@ var Tasks = (function () {
       return factorMC(rng, 'Die Ladung einer Punktladung wird ' + a + '-mal so groß, gleichzeitig wird der Abstand zum Aufpunkt ' + b +
         '-mal so groß. Wie ändert sich der Betrag der Feldstärke im Aufpunkt?',
         [a, b * b], [[a, b], [a * b * b, 1], [b * b, a], [a * a, b], [a, b * b * b]],
-        'E = Q/(4πεr²) ⇒ E ∝ Q/r², also Faktor ' + a + '/' + (b * b) + '.');
+        'E = ' + frac('Q', '4πεr²') + ' ⇒ E ∝ ' + frac('Q', 'r²') + ', also Faktor ' + frac(a, b * b) + '.');
     }
   };
 
@@ -944,7 +1076,7 @@ var Tasks = (function () {
       var n = rng.pick([2, 3, 4, 5]);
       return factorMC(rng, 'Der Abstand zu einer langen Linienladung wird auf das ' + n + '-fache vergrößert. Wie ändert sich der Betrag der Feldstärke?',
         [1, n], [[1, n * n], [n, 1], [1, 1]],
-        'Gauß mit Zylindermantel 2πρl: E = λ/(2περ) ⇒ E ∝ 1/ρ (nicht 1/ρ² wie bei der Punktladung).');
+        'Gauß mit Zylindermantel 2πρl: E = ' + frac('λ', '2περ') + ' ⇒ E ∝ ' + frac('1', 'ρ') + ' (nicht ' + frac('1', 'ρ²') + ' wie bei der Punktladung).');
     }
   };
 
@@ -955,7 +1087,7 @@ var Tasks = (function () {
       return factorMC(rng, 'Ein geladener Luft-Plattenkondensator ist von der Quelle getrennt. Er wird vollständig mit einem Dielektrikum (ε<sub>r</sub> = ' + e +
         ') gefüllt. Wie ändert sich die Spannung zwischen den Platten?',
         [1, e], [[e, 1], [1, 1], [1, e * e]],
-        'Q bleibt fest, C wird ' + e + '-mal so groß. U = Q/C sinkt auf 1/' + e + '.');
+        'Q bleibt fest, C wird ' + e + '-mal so groß. U = ' + frac('Q', 'C') + ' sinkt auf ' + frac('1', e) + '.');
     }
   };
 
@@ -978,7 +1110,7 @@ var Tasks = (function () {
       return factorMC(rng, 'Ein geladener Luft-Plattenkondensator ist von der Quelle getrennt. Er wird vollständig mit einem Dielektrikum (ε<sub>r</sub> = ' + e +
         ') gefüllt. Wie ändert sich die gespeicherte Energie?',
         [1, e], [[e, 1], [1, 1], [e * e, 1]],
-        'Q fest, W = Q²/(2C) und C wird ' + e + '-mal so groß ⇒ W sinkt auf 1/' + e + '. (Das Dielektrikum wird dabei in den Kondensator hineingezogen.)');
+        'Q fest, W = ' + frac('Q²', '2C') + ' und C wird ' + e + '-mal so groß ⇒ W sinkt auf ' + frac('1', e) + '. (Das Dielektrikum wird dabei in den Kondensator hineingezogen.)');
     }
   };
 
@@ -1001,7 +1133,7 @@ var Tasks = (function () {
       return factorMC(rng, 'Ein geladener Plattenkondensator ist von der Quelle getrennt. Der Plattenabstand wird auf das ' + n +
         '-fache vergrößert. Wie ändert sich die Kraft zwischen den Platten?',
         [1, 1], [[1, n], [1, n * n], [n, 1]],
-        'F = Q²/(2εA) hängt nicht von d ab. Q bleibt fest ⇒ F bleibt gleich.');
+        'F = ' + frac('Q²', '2εA') + ' hängt nicht von d ab. Q bleibt fest ⇒ F bleibt gleich.');
     }
   };
 
@@ -1024,7 +1156,7 @@ var Tasks = (function () {
       return factorMC(rng, 'Ein Plattenkondensator bleibt an der Quelle und wird vollständig mit einem Dielektrikum (ε<sub>r</sub> = ' + e +
         ') gefüllt. Wie ändert sich die Energiedichte w im Feldraum?',
         [e, 1], [[1, e], [1, 1], [e * e, 1]],
-        'An der Quelle bleibt E = U/d fest. w = ½ε<sub>0</sub>ε<sub>r</sub>E² ⇒ w wird ' + e + '-mal so groß.');
+        'An der Quelle bleibt E = ' + frac('U', 'd') + ' fest. w = ½ε<sub>0</sub>ε<sub>r</sub>E² ⇒ w wird ' + e + '-mal so groß.');
     }
   };
 
@@ -1035,7 +1167,7 @@ var Tasks = (function () {
       return factorMC(rng, 'Eine Punktladung sitzt im Mittelpunkt einer kugelförmigen Hüllfläche. Der Radius der Hüllfläche wird ' + n +
         '-mal so groß. Wie ändert sich der Verschiebungsfluss ∮D·dA durch die Hüllfläche?',
         [1, 1], [[n * n, 1], [1, n * n], [1, n]],
-        'Gauß: ∮D·dA = Q<sub>ein</sub>. Die eingeschlossene Ladung ändert sich nicht. (D an der Oberfläche sinkt auf 1/' + (n * n) + ', die Fläche wächst um ' + (n * n) + '.)');
+        'Gauß: ∮D·dA = Q<sub>ein</sub>. Die eingeschlossene Ladung ändert sich nicht. (D an der Oberfläche sinkt auf ' + frac('1', n * n) + ', die Fläche wächst um ' + (n * n) + '.)');
     }
   };
 
@@ -1056,7 +1188,7 @@ var Tasks = (function () {
       return makeMC(rng, 'Zwei Kondensatoren C<sub>1</sub> = ' + a + NB + 'nF und C<sub>2</sub> = ' + b + NB + 'nF werden ' + (series ? 'in Reihe' : 'parallel') +
         ' geschaltet. Wie groß ist die Gesamtkapazität?',
         texts[0], texts.slice(1),
-        series ? 'Reihe: 1/C = 1/C<sub>1</sub> + 1/C<sub>2</sub> ⇒ C = C<sub>1</sub>C<sub>2</sub>/(C<sub>1</sub> + C<sub>2</sub>), kleiner als die kleinste Einzelkapazität.'
+        series ? 'Reihe: ' + frac('1', 'C') + ' = ' + frac('1', 'C<sub>1</sub>') + ' + ' + frac('1', 'C<sub>2</sub>') + ' ⇒ C = ' + frac('C<sub>1</sub>C<sub>2</sub>', 'C<sub>1</sub> + C<sub>2</sub>') + ', kleiner als die kleinste Einzelkapazität.'
                : 'Parallel: C = C<sub>1</sub> + C<sub>2</sub>.');
     }
   };
@@ -1080,7 +1212,7 @@ var Tasks = (function () {
     gen: function (rng) {
       return makeMC(rng, 'In einem Plattenkondensator füllen zwei Dielektrika jeweils einen Teil der Plattenfläche über die ganze Dicke aus; die Grenzfläche verläuft ENTLANG der Feldlinien (Schichtung parallel). Welche Größe ist an der Grenzfläche stetig?',
         'die Feldstärke E', ['die Verschiebungsdichte D', 'sowohl E als auch D', 'weder E noch D'],
-        'Tangentialkomponente von E ist stetig. Beide Teile liegen an derselben Spannung, E = U/d; D = εE ist im Material mit größerem ε größer.');
+        'Tangentialkomponente von E ist stetig. Beide Teile liegen an derselben Spannung, E = ' + frac('U', 'd') + '; D = εE ist im Material mit größerem ε größer.');
     }
   };
 
@@ -1092,7 +1224,7 @@ var Tasks = (function () {
       return makeMC(rng, 'Ein Plattenkondensator enthält zwei Schichten parallel zu den Platten: Luft und ein Dielektrikum mit ε<sub>r</sub> = ' + e + '. Wo ist die Feldstärke größer?',
         'In der Luft, dort ist E ' + e + '-mal so groß wie im Dielektrikum',
         ['Im Dielektrikum, dort ist E ' + e + '-mal so groß wie in der Luft', 'In beiden Schichten ist E gleich groß', 'In der Luft, dort ist E ' + (e * e) + '-mal so groß wie im Dielektrikum'],
-        'D ist stetig, E = D/(ε<sub>0</sub>ε<sub>r</sub>) ⇒ E<sub>Luft</sub>/E<sub>Diel</sub> = ε<sub>r</sub>.');
+        'D ist stetig, E = ' + frac('D', 'ε<sub>0</sub>ε<sub>r</sub>') + ' ⇒ ' + frac('E<sub>Luft</sub>', 'E<sub>Diel</sub>') + ' = ε<sub>r</sub>.');
     }
   };
 
@@ -1101,7 +1233,7 @@ var Tasks = (function () {
     gen: function (rng) {
       return makeMC(rng, 'Mehrere Kondensatoren werden in Reihe geschaltet. Was gilt für die Gesamtkapazität?',
         'Sie ist kleiner als die kleinste Einzelkapazität.', ['Sie ist größer als die größte Einzelkapazität.', 'Sie ist gleich der Summe der Einzelkapazitäten.', 'Sie liegt immer zwischen kleinster und größter Einzelkapazität.'],
-        '1/C = Σ 1/C<sub>i</sub>: Jeder Summand allein ist schon ≤ 1/C, also C ≤ C<sub>i</sub> für alle i. Alle Kondensatoren tragen dieselbe Ladung Q.');
+        frac('1', 'C') + ' = Σ ' + frac('1', 'C<sub>i</sub>') + ': Jeder Summand allein ist schon ≤ ' + frac('1', 'C') + ', also C ≤ C<sub>i</sub> für alle i. Alle Kondensatoren tragen dieselbe Ladung Q.');
     }
   };
 
@@ -1119,7 +1251,7 @@ var Tasks = (function () {
     gen: function (rng) {
       return makeMC(rng, 'Eine leitende Hohlkugel trägt die Ladung Q, im Inneren ist keine Ladung. Was gilt im Hohlraum?',
         'E = 0, φ ist konstant (aber nicht null)', ['E = 0 und φ = 0', 'E ist konstant und ungleich null', 'E nimmt zur Mitte hin zu'],
-        'Gauß mit Kugel im Innern: Q<sub>ein</sub> = 0 ⇒ E = 0. Wo E = 0 ist, ist φ konstant, und zwar gleich dem Potential der Kugeloberfläche Q/(4πεR).');
+        'Gauß mit Kugel im Innern: Q<sub>ein</sub> = 0 ⇒ E = 0. Wo E = 0 ist, ist φ konstant, und zwar gleich dem Potential der Kugeloberfläche ' + frac('Q', '4πεR') + '.');
     }
   };
 
@@ -1127,8 +1259,8 @@ var Tasks = (function () {
     title: 'Homogen geladene Kugel: Feld innen',
     gen: function (rng) {
       return makeMC(rng, 'Eine Kugel ist homogen mit der Raumladungsdichte ϱ geladen. Wie hängt der Betrag der Feldstärke im INNEREN vom Abstand r zum Mittelpunkt ab?',
-        'E ∝ r', ['E ∝ 1/r²', 'E ist konstant', 'E ∝ 1/r'],
-        'Eingeschlossene Ladung ∝ r³, Hüllfläche ∝ r² ⇒ E = ϱr/(3ε). Außen gilt E ∝ 1/r².');
+        'E ∝ r', ['E ∝ ' + frac('1', 'r²'), 'E ist konstant', 'E ∝ ' + frac('1', 'r')],
+        'Eingeschlossene Ladung ∝ r³, Hüllfläche ∝ r² ⇒ E = ' + frac('ϱr', '3ε') + '. Außen gilt E ∝ ' + frac('1', 'r²') + '.');
     }
   };
 
@@ -1174,7 +1306,7 @@ var Tasks = (function () {
     gen: function (rng) {
       return makeMC(rng, 'Wovon hängt die Kapazität eines Plattenkondensators NICHT ab?',
         'von der angelegten Spannung', ['von der Plattenfläche', 'vom Plattenabstand', 'vom Dielektrikum zwischen den Platten'],
-        'C = εA/d hängt nur von Geometrie und Material ab. Bei doppelter Spannung verdoppelt sich die Ladung, C bleibt gleich.');
+        'C = ' + frac('εA', 'd') + ' hängt nur von Geometrie und Material ab. Bei doppelter Spannung verdoppelt sich die Ladung, C bleibt gleich.');
     }
   };
 
