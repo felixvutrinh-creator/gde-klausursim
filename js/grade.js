@@ -8,13 +8,13 @@ var Grade = (function () {
   // Wert in SI = Zahl · UNITS[einheit]
   var UNITS = {
     // Länge, Fläche
-    'm': 1, 'cm': 1e-2, 'mm': 1e-3,
+    'm': 1, 'cm': 1e-2, 'mm': 1e-3, 'nm': 1e-9,
     'm²': 1, 'cm²': 1e-4, 'mm²': 1e-6,
     // Ladung
     'As': 1, 'mAs': 1e-3, 'µAs': 1e-6, 'nAs': 1e-9, 'pAs': 1e-12,
     // Ladungsdichten
     'As/m': 1, 'µAs/m': 1e-6, 'nAs/m': 1e-9, 'pAs/m': 1e-12,
-    'As/m²': 1, 'µAs/m²': 1e-6, 'nAs/m²': 1e-9,
+    'As/m²': 1, 'mAs/m²': 1e-3, 'µAs/m²': 1e-6, 'nAs/m²': 1e-9,
     'As/m³': 1, 'µAs/m³': 1e-6, 'nAs/m³': 1e-9,
     // Feldstärke, Spannung, Potential
     'V/m': 1, 'kV/m': 1e3, 'MV/m': 1e6,
@@ -22,10 +22,14 @@ var Grade = (function () {
     // Kapazität
     'F': 1, 'µF': 1e-6, 'nF': 1e-9, 'pF': 1e-12,
     // Kraft
-    'N': 1, 'mN': 1e-3, 'µN': 1e-6, 'nN': 1e-9,
+    'N': 1, 'mN': 1e-3, 'µN': 1e-6, 'nN': 1e-9, 'pN': 1e-12, 'fN': 1e-15,
     // Energie, Energiedichte
     'J': 1, 'mJ': 1e-3, 'µJ': 1e-6, 'nJ': 1e-9,
     'J/m³': 1, 'mJ/m³': 1e-3, 'µJ/m³': 1e-6,
+    // reine Zahlen (Verhältnisse, Teilchenzahlen), Stoffmenge, Masse
+    '': 1, 'mol': 1, 'mmol': 1e-3, 'kg': 1, 'g': 1e-3, 'mg': 1e-6,
+    // große Ladungen, Ladungsdichte in gemischter Einheit
+    'kAs': 1e3, 'MAs': 1e6, 'µAs/cm²': 1e-2,
     // Winkel: intern Radiant (SI), Anzeige in Grad
     '°': Math.PI / 180
   };
@@ -145,7 +149,10 @@ var Grade = (function () {
   // Bewertet eine MC-Frage. chosen: Index der gewählten Antwort oder null.
   function gradeMC(task, chosen) {
     var ok = (chosen === task.correctIndex);
-    return { correct: ok, chosen: chosen, diag: ok ? null : { kind: chosen === null ? 'leer' : 'mc', hint: '' } };
+    if (ok) return { correct: true, chosen: chosen, diag: null };
+    // Fehlerart: bei Einheiten-/Umrechnungsfragen hängt sie an der gewählten Option (optionKinds)
+    var kind = chosen === null ? 'leer' : ((task.optionKinds && task.optionKinds[chosen]) || 'mc');
+    return { correct: false, chosen: chosen, diag: { kind: kind, hint: '' } };
   }
 
   // ---------- Fehlerdiagnose ----------

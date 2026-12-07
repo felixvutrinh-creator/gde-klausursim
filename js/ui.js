@@ -17,10 +17,14 @@
     formel: 'Typischer Ansatzfehler',
     unbekannt: 'Fehler nicht erkannt',
     leer: 'Keine / nicht lesbare Eingabe',
-    mc: 'MC falsch beantwortet'
+    mc: 'MC falsch beantwortet',
+    exponent: 'Falscher Exponent (Vorzeichen / verzählt)',
+    flaechenfaktor: 'Flächenfaktor (cm² wie cm umgerechnet)',
+    praefix: 'Präfix verwechselt (z. B. n statt p)',
+    einheit: 'Einheit einer anderen Größe gewählt'
   };
 
-  var MODE_LABELS = { klausur: 'Klausur', uebung: 'Übung', fehler: 'Fehlermodus' };
+  var MODE_LABELS = { klausur: 'Klausur', uebung: 'Übung', fehler: 'Fehlermodus', drill: 'SI-Drill' };
 
   var state = {
     mode: 'exam',
@@ -479,17 +483,27 @@
     li.appendChild(actions);
     list.appendChild(li);
 
-    actions.querySelector('.btn-check').addEventListener('click', function () {
+    var checkBtn = actions.querySelector('.btn-check');
+    checkBtn.addEventListener('click', function () {
       var res = gradeTask(li, task);
       showResultIn(li, task, res);
       if (task.kind === 'mc') {
         disableInputs(li);
-        this.disabled = true;
+        checkBtn.disabled = true;
       } else {
         li.querySelector('details.solution').open = false;   // Lösungsweg nur auf Knopfdruck
       }
+      var first = !task.recorded;
       recordResult(task, res, opts.mode);   // nur der erste Versuch zählt
+      if (first && opts.onChecked) opts.onChecked(res);
     });
+    // SI-Drill: MC-Antwort wird schon beim Anklicken geprüft
+    if (opts.autoCheck && task.kind === 'mc') {
+      checkBtn.hidden = true;
+      li.addEventListener('change', function (ev) {
+        if (ev.target.type === 'radio' && !checkBtn.disabled) checkBtn.click();
+      });
+    }
 
     var solBtn = actions.querySelector('.btn-solution');
     if (solBtn) {
@@ -527,6 +541,60 @@
     $('practice-type').value = task.typeId;
     showSingle($('practice-list'), task, { mode: 'uebung', heading: 'Wiederholung', banner: banner, onNext: newPracticeTask });
     window.scrollTo(0, 0);
+  }
+
+  // ---------- SI-Drill ----------
+  // 10 schnelle Einheiten- und Umrechnungsfragen, sofortige Rückmeldung, am Ende Trefferquote
+  // und die häufigsten Fehlerarten (Exponent, Flächenfaktor, Präfix, Einheit verwechselt).
+  var DRILL_TYPES = ['umrechnung', 'umrechnung', 'umrechnung', 'einheit_si', 'einheit_groesse'];
+  var DRILL_LENGTH = 10;
+
+  function startDrill() {
+    state.drill = { n: 0, right: 0, kinds: {}, seen: {}, rng: RNG.create(RNG.newSeed()) };
+    nextDrillTask();
+  }
+
+  function nextDrillTask() {
+    var d = state.drill;
+    if (d.n >= DRILL_LENGTH) return showDrillResult();
+    var task;
+    for (var tries = 0; tries < 20; tries++) {         // dieselbe Frage nicht zweimal pro Durchlauf
+      task = Tasks.fromSeed(d.rng.pick(DRILL_TYPES), d.rng.randInt(1, 999999999));
+      if (!d.seen[task.text]) break;
+    }
+    d.seen[task.text] = true;
+    d.n++;
+    updateDrillProgress();
+    showSingle($('drill-list'), task, {
+      mode: 'drill', heading: 'Frage ' + d.n + ' von ' + DRILL_LENGTH, autoCheck: true,
+      nextLabel: d.n < DRILL_LENGTH ? 'Nächste Frage' : 'Auswertung',
+      onChecked: function (res) {
+        if (res.correct) d.right++;
+        else if (res.diag) d.kinds[res.diag.kind] = (d.kinds[res.diag.kind] || 0) + 1;
+        updateDrillProgress();
+      },
+      onNext: nextDrillTask
+    });
+  }
+
+  function updateDrillProgress() {
+    var d = state.drill;
+    $('drill-progress').textContent = 'Frage ' + d.n + ' / ' + DRILL_LENGTH + ' · bisher richtig: ' + d.right;
+  }
+
+  function showDrillResult() {
+    var d = state.drill;
+    var pct = Math.round(100 * d.right / DRILL_LENGTH);
+    // die drei häufigsten Fehlerarten
+    var top = Object.keys(d.kinds).sort(function (a, b) { return d.kinds[b] - d.kinds[a]; }).slice(0, 3);
+    var topCounts = {};
+    top.forEach(function (k) { topCounts[k] = d.kinds[k]; });
+    $('drill-progress').textContent = '';
+    $('drill-list').innerHTML = '<li class="task"><h3>Ergebnis: ' + d.right + ' / ' + DRILL_LENGTH + ' richtig (' + pct + ' %)</h3>' +
+      (top.length ? '<p>Deine häufigsten Fehlerarten:</p>' + barTable(topCounts, KIND_LABELS)
+        : '<p>Keine Fehler. Sauber umgerechnet!</p>') +
+      '<div class="task-actions"><button type="button" class="primary" id="btn-drill-again">Neuer Drill</button></div></li>';
+    $('btn-drill-again').addEventListener('click', startDrill);
   }
 
   // ---------- Fehlermodus ----------
@@ -676,7 +744,8 @@
     exam: { tab: 'mode-exam', view: 'exam-view' },
     practice: { tab: 'mode-practice', view: 'practice-view' },
     errors: { tab: 'mode-errors', view: 'errors-view' },
-    weak: { tab: 'mode-weak', view: 'weak-view' }
+    weak: { tab: 'mode-weak', view: 'weak-view' },
+    drill: { tab: 'mode-drill', view: 'drill-view' }
   };
 
   // keepContent: im Übungsmodus keine neue Zufallsaufgabe erzeugen (weil gleich eine bestimmte kommt)
@@ -698,6 +767,9 @@
     } else if (mode === 'weak') {
       setHash('schwaechen');
       renderWeak(false);
+    } else if (mode === 'drill') {
+      setHash('drill');
+      if (!state.drill || state.drill.n === 0 || $('drill-list').children.length === 0) startDrill();
     }
     window.scrollTo(0, 0);
   }
@@ -714,6 +786,7 @@
     if ('uebung' in params) setMode('practice');
     if ('fehler' in params) setMode('errors');
     if ('schwaechen' in params) setMode('weak');
+    if ('drill' in params) setMode('drill');
 
     $('btn-submit').addEventListener('click', function () { submitExam(false); });
     $('btn-submit-bottom').addEventListener('click', function () { submitExam(false); });
@@ -725,6 +798,7 @@
     $('mode-practice').addEventListener('click', function () { setMode('practice'); });
     $('mode-errors').addEventListener('click', function () { setMode('errors'); });
     $('mode-weak').addEventListener('click', function () { setMode('weak'); });
+    $('mode-drill').addEventListener('click', function () { setMode('drill'); });
     $('btn-practice-new').addEventListener('click', newPracticeTask);
     $('practice-type').addEventListener('change', newPracticeTask);
     $('weak-view').addEventListener('click', onWeakClick);

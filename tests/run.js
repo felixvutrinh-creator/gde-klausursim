@@ -6,6 +6,7 @@ var Grade = require('../js/grade.js');
 var Tasks = require('../js/tasks.js');
 var RNG = require('../js/rng.js');
 var History = require('../js/history.js');
+var St = require('../js/statements.js');
 
 var TOL = 0.005;   // 0,5 % laut CLAUDE.md
 var passed = 0;
@@ -95,6 +96,50 @@ t = build('anordnung', { shape: 'quadrat', a: 0.02, Q: [1e-9, 1e-9, 1e-9, 0], qu
 near('Anordnung Ex', val(t, 'Ex'), -31777);
 near('Anordnung Ey', val(t, 'Ey'), 31777);
 near('Anordnung φ_M', val(t, 'phi'), 1906.6);
+
+// --- neue Aufgaben nach Altklausur-Muster (Werte von Hand gerechnet) ---
+// 10 g Kupfer: n = 10/63,55 = 0,15736 mol; N_e = 29·n·N_A = 2,7481·10²⁴; Q = N_e·e = 4,4024·10⁵ As
+t = build('ladungsbilanz', { stoff: { name: 'Kupfer', sym: 'Cu', M: 63.55e-3, Z: 29 }, m: 10e-3, mUnit: 'g' });
+near('Ladungsbilanz n', val(t, 'n'), 0.15736);
+near('Ladungsbilanz N_e', val(t, 'Ne'), 2.7481e24);
+near('Ladungsbilanz Q', val(t, 'Q'), 4.4024e5);
+// Elektron/Proton, r = 0,1 nm: F_C = 2,3067·10⁻⁸ N, F_G = 1,0171·10⁻⁴⁷ N, Verhältnis 2,268·10³⁹
+t = build('coulomb_gravitation', { variant: 'ep', r: 1e-10 });
+near('Coulomb/Gravitation F_C (e, p)', val(t, 'FC'), 2.3067e-8);
+near('Coulomb/Gravitation F_G (e, p)', val(t, 'FG'), 1.0171e-47);
+near('Coulomb/Gravitation Verhältnis (e, p)', val(t, 'ratio'), 2.268e39);
+// zwei Kugeln je 10 g, je 10 nAs, r = 10 cm: F_C = 8,988·10⁻⁵ N, F_G = 6,674·10⁻¹³ N, Verhältnis 1,3467·10⁸
+t = build('coulomb_gravitation', { variant: 'kugeln', m: 10e-3, Q1: 10e-9, Q2: 10e-9, r: 0.1 });
+near('Coulomb/Gravitation Verhältnis (Kugeln)', val(t, 'ratio'), 1.3467e8);
+// Pendel: Q = 50 nAs, a = 3 cm, α = 15°: F = kQ²/(2a)² = 6,2417·10⁻³ N; m = F/(g tan α) = 2,3745·10⁻³ kg
+t = build('pendel', { Q: 50e-9, a: 0.03, alpha: 15 });
+near('Pendel F', val(t, 'F'), 6.2417e-3);
+near('Pendel m', val(t, 'm'), 2.3745e-3);
+// Füllstand: b = 10 cm, H = 20 cm, h = 5 cm, d = 5 mm, ε_r = 4: C = ε₀·b·(4·5 cm + 15 cm)/d = 61,98 pF
+t = build('teilgefuellt', { b: 0.1, H: 0.2, h: 0.05, d: 0.005, epsR: 4, U: 100, ask: 'C' });
+near('Teilgefüllt C', val(t, 'C'), 61.98e-12);
+t = build('teilgefuellt', { b: 0.1, H: 0.2, h: 0.05, d: 0.005, epsR: 4, U: 100, ask: 'Q' });
+near('Teilgefüllt Q (100 V)', val(t, 'Q'), 6.198e-9);
+// Kugelschale: q = +5 nAs, Q_S = −8 nAs: innen −5 nAs, außen −3 nAs; E(10 cm) = k·(−3 nAs)/(0,1 m)² = −2696 V/m
+t = build('kugelschale', { q: 5e-9, Qs: -8e-9, ri: 0.04, ra: 0.06, region: 'aussen', r: 0.1 });
+near('Kugelschale Q_innen', val(t, 'Qi'), -5e-9);
+near('Kugelschale Q_außen', val(t, 'Qa'), -3e-9);
+near('Kugelschale E_r außen', val(t, 'Er'), -2696.4);
+t = build('kugelschale', { q: 5e-9, Qs: -8e-9, ri: 0.04, ra: 0.06, region: 'innen', r: 0.02 });
+near('Kugelschale E_r innen', val(t, 'Er'), 112350);
+// Energie zwei Fälle: A = 100 cm², d = 2 mm, U₀ = 200 V, ε_r = 3, halbe Fläche: C' = 2C₀
+t = build('energie_zwei_faelle', { A: 0.01, d: 0.002, U0: 200, epsR: 3, f: 0.5 });
+near('Energie zwei Fälle W_1', val(t, 'W1'), 8.854e-7);
+near('Energie zwei Fälle abgeklemmt', val(t, 'rAb'), 0.5);
+near('Energie zwei Fälle Quelle', val(t, 'rQu'), 2);
+// Flussdichte: Würfel Q = 12 nAs -> je Fläche 2 nAs; Kugel Q = 10 nAs, r = 5 cm, ε_r = 2: D = 3,1831·10⁻⁷ As/m², E = 17975 V/m
+t = build('flussdichte', { variant: 'wuerfel', Q: 12e-9, a: 0.05 });
+near('Flussdichte Würfelfläche', val(t, 'Psi1'), 2e-9);
+t = build('flussdichte', { variant: 'kugel', Q: 10e-9, r: 0.05, epsR: 2 });
+near('Flussdichte D (Kugel)', val(t, 'D'), 3.1831e-7);
+near('Flussdichte E (Kugel)', val(t, 'E'), 17975);
+t = build('flussdichte', { variant: 'platte', Qp: 0.5e-6, A: 0.01, epsR: 1, dUnit: 'µAs/cm²' });
+near('Flussdichte D (Platte) in As/m²', val(t, 'D'), 5e-5);
 
 // ---------------------------------------------------------------------
 console.log('Referenzaufgaben (direkt über physics.js)');
@@ -187,6 +232,31 @@ console.log('  ' + (diagCases.length + 3) + ' Diagnosefälle geprüft');
 // ---------------------------------------------------------------------
 console.log('Zufallsklausuren');
 
+// Prüft Aussagen-MC unabhängig vom Generator: genau eine Option passt zu den Wahrheitswerten.
+function checkStatementMC(q, report) {
+  var all = q.text + q.options.join('') + q.explanation;
+  if (/NaN|undefined|Infinity/.test(all)) report('NaN/undefined im Text');
+  if (!q.statementIds) return;
+  var sts = q.statementIds.map(St.byId);
+  if (q.typeId === 'aussage_kombi') {
+    // erwartete Kombination selbst berechnen
+    var nums = [];
+    sts.forEach(function (st, i) { if (st.wahr) nums.push(i + 1); });
+    var k = sts.length;
+    var expected = nums.length === 0 ? 'keine' : nums.length === k ? 'alle' : nums.length === 1 ? 'nur ' + nums[0]
+      : 'nur ' + nums.slice(0, -1).join(', ') + ' und ' + nums[nums.length - 1];
+    var hits = q.options.filter(function (o) { return o === expected; }).length;
+    if (hits !== 1 || q.options[q.correctIndex] !== expected) report('Kombination nicht eindeutig: erwartet ' + expected);
+  } else {
+    var askFalse = q.text.indexOf('<b>falsch</b>') >= 0;
+    var matching = q.options.filter(function (o) {
+      var st = sts.filter(function (x) { return x.text === o; })[0];
+      return st && st.wahr === !askFalse;
+    });
+    if (matching.length !== 1 || matching[0] !== q.options[q.correctIndex]) report('nicht genau eine passende Aussage');
+  }
+}
+
 var N = 1000;
 var problems = 0;
 function bad(msg) {
@@ -205,7 +275,22 @@ for (var s = 1; s <= N; s++) {
   var ids = exam.mc.concat(exam.calc).map(function (x) { return x.typeId; });
   if (new Set(ids).size !== ids.length) bad('Seed ' + exam.seed + ': doppelter Typ');
 
+  // Keine Aussage doppelt, Mischung laut CONFIG.mcMix
+  var seenSt = {};
   exam.mc.forEach(function (q) {
+    (q.statementIds || []).forEach(function (id) {
+      if (seenSt[id]) bad('Seed ' + exam.seed + ': Aussage ' + id + ' doppelt');
+      seenSt[id] = true;
+    });
+  });
+  var CONFIG_ = require('../js/config.js');
+  Object.keys(CONFIG_.mcMix).forEach(function (cat) {
+    var cnt = exam.mc.filter(function (q) { return Tasks.MC[q.typeId].cat === cat; }).length;
+    if (cnt < CONFIG_.mcMix[cat]) bad('Seed ' + exam.seed + ': nur ' + cnt + '× ' + cat);
+  });
+
+  exam.mc.forEach(function (q) {
+    checkStatementMC(q, function (m) { bad('Seed ' + exam.seed + ' ' + q.typeId + ': ' + m); });
     var distinct = new Set(q.options).size === q.options.length;
     var oneCorrect = q.correctIndex >= 0 && q.correctIndex < q.options.length;
     if (!distinct || !oneCorrect) bad('Seed ' + exam.seed + ' MC ' + q.typeId + ': Antworten nicht eindeutig');
@@ -214,7 +299,7 @@ for (var s = 1; s <= N; s++) {
     c.fields.forEach(function (f) {
       var a = Math.abs(f.answer);
       if (!isFinite(f.answer) || !isFinite(f.valueSI)) bad('Seed ' + exam.seed + ' ' + c.typeId + '.' + f.key + ': NaN/Infinity');
-      else if (a === 0 || a > 1e15 || Math.abs(f.valueSI) > 1e15) bad('Seed ' + exam.seed + ' ' + c.typeId + '.' + f.key + ': unplausibel ' + f.answer);
+      else if (a === 0 || (!f.bigOk && (a > 1e15 || Math.abs(f.valueSI) > 1e15))) bad('Seed ' + exam.seed + ' ' + c.typeId + '.' + f.key + ': unplausibel ' + f.answer);
       if (!(f.unit in Grade.UNITS)) bad(c.typeId + '.' + f.key + ': Einheit ' + f.unit + ' unbekannt');
       // Die richtige Antwort muss als richtig bewertet werden
       if (!Grade.isClose(f.answer, f.answer)) bad(c.typeId + ': Lösung wird nicht akzeptiert');
@@ -237,10 +322,24 @@ allIds.forEach(function (id) {
       var task = Tasks.generate(id, RNG.create(k * 31 + id.length));
       if (task.kind === 'mc') {
         if (new Set(task.options).size !== 4 || task.correctIndex < 0) throw new Error('MC nicht eindeutig');
+        checkStatementMC(task, function (m) { throw new Error(m); });
+        if (task.optionKinds) task.optionKinds.forEach(function (k, i) {
+          var allowed = ['exponent', 'flaechenfaktor', 'praefix', 'einheit'];
+          if ((i === task.correctIndex) !== (k === null) || (k !== null && allowed.indexOf(k) < 0)) throw new Error('Fehlerart je Option falsch: ' + k);
+        });
+        if (task.typeId === 'umrechnung') {
+          // unabhängige Probe: richtige Option = Zahl · UNITS[Einheit] / UNITS[SI-Einheit]
+          var mm = task.text.replace(/<[^>]+>/g, '').match(/Rechnen Sie (\d)\s(\S+) in (\S+) um/);
+          var expectSI = Number(mm[1]) * Grade.UNITS[mm[2]] / (Grade.UNITS[mm[3]] || 1);
+          var opt = task.options[task.correctIndex].replace(/<[^>]+>/g, ' ').replace('−', '-');
+          var om = opt.match(/^(\d)(?:·10 (-?\d+))?/);
+          var got = Number(om[1]) * Math.pow(10, om[2] ? Number(om[2]) : 0);
+          if (mm[2] in Grade.UNITS && mm[3] in Grade.UNITS && Math.abs(got / expectSI - 1) > 1e-9) throw new Error('Umrechnung ' + task.text + ' -> ' + opt);
+        }
         if (task.figure && /NaN|undefined|Infinity/.test(task.figure)) throw new Error('MC-Abbildung enthält NaN/undefined');
       } else {
         task.fields.forEach(function (f) {
-          if (!isFinite(f.answer) || f.answer === 0 || Math.abs(f.valueSI) > 1e15) throw new Error(f.key + ' = ' + f.answer);
+          if (!isFinite(f.answer) || f.answer === 0 || (!f.bigOk && Math.abs(f.valueSI) > 1e15)) throw new Error(f.key + ' = ' + f.answer);
         });
         if (!task.figure || task.figure.indexOf('<svg') !== 0) throw new Error('keine Abbildung');
         if (/NaN|undefined|Infinity/.test(task.figure)) throw new Error('Abbildung enthält NaN/undefined');
@@ -258,6 +357,81 @@ if (typeProblems === 0) console.log('  ok      ' + allIds.length + ' Typen (' + 
 var e1 = JSON.stringify(Tasks.makeExam(12345));
 var e2 = JSON.stringify(Tasks.makeExam(12345));
 ok('gleicher Seed ergibt gleiche Klausur', e1 === e2);
+
+// ---------------------------------------------------------------------
+console.log('\nAussagen-, Einheiten- und Umrechnungsbank (statements.js)');
+var stIds = {};
+var stBad = [];
+St.STATEMENTS.forEach(function (s) {
+  if (!s.id || stIds[s.id]) stBad.push('doppelte/fehlende id ' + s.id);
+  stIds[s.id] = true;
+  if (typeof s.text !== 'string' || s.text.length < 10) stBad.push(s.id + ': Text');
+  if (typeof s.wahr !== 'boolean') stBad.push(s.id + ': Wahrheitswert');
+  if (typeof s.erklaerung !== 'string' || s.erklaerung.length < 10) stBad.push(s.id + ': Erklärung');
+  if (St.THEMES.indexOf(s.thema) < 0) stBad.push(s.id + ': Thema ' + s.thema);
+});
+ok('Aussagen: ' + St.STATEMENTS.length + ' Einträge mit Text, Wahrheitswert, Thema und Erklärung (mind. 60)', stBad.length === 0 && St.STATEMENTS.length >= 60, stBad.join('; '));
+var perTheme = St.THEMES.map(function (t) {
+  var w = St.STATEMENTS.filter(function (s) { return s.thema === t && s.wahr; }).length;
+  var f = St.STATEMENTS.filter(function (s) { return s.thema === t && !s.wahr; }).length;
+  return { t: t, w: w, f: f };
+});
+ok('jedes Thema hat mind. 3 wahre und 3 falsche Aussagen', perTheme.every(function (x) { return x.w >= 3 && x.f >= 3; }), JSON.stringify(perTheme));
+
+// SI-Basisdarstellung unabhängig parsen: "kg·m²/(A·s³)" -> [kg, m, s, A]
+function parseSI(str) {
+  var d = [0, 0, 0, 0];
+  if (/einheitenlos/.test(str)) return d;
+  var SUP = { '²': 2, '³': 3, '⁴': 4 };
+  var halves = str.replace(/[()]/g, '').split('/');
+  halves.forEach(function (h, side) {
+    h.split('·').forEach(function (tok) {
+      var m = tok.match(/^(kg|m|s|A)([²³⁴]?)$/);
+      if (!m) throw new Error('unbekannt: ' + tok);
+      var idx = { kg: 0, m: 1, s: 2, A: 3 }[m[1]];
+      d[idx] += (side === 0 ? 1 : -1) * (m[2] ? SUP[m[2]] : 1);
+    });
+  });
+  return d;
+}
+var ubBad = St.UNIT_BANK.filter(function (u) { return JSON.stringify(parseSI(u.si)) !== JSON.stringify(u.dim); });
+ok('Einheitenbank: SI-Darstellung passt zur Dimension (' + St.UNIT_BANK.length + ' Größen)', ubBad.length === 0, ubBad.map(function (u) { return u.id; }).join(', '));
+// Dimensionen gegeneinander prüfen: E = U/m, C = Q/U, ε = C/m, W = Q·U, w = W/m³, F = Q·E
+function dimOp(a, b, s) { return a.map(function (x, i) { return x + s * b[i]; }); }
+var DB = {};
+St.UNIT_BANK.forEach(function (u) { DB[u.id] = u.dim; });
+var mDim = [0, 1, 0, 0];
+ok('Einheitenbank: Dimensionen untereinander konsistent',
+  JSON.stringify(DB.E) === JSON.stringify(dimOp(DB.U, mDim, -1)) &&
+  JSON.stringify(DB.C) === JSON.stringify(dimOp(DB.Q, DB.U, -1)) &&
+  JSON.stringify(DB.eps0) === JSON.stringify(dimOp(DB.C, mDim, -1)) &&
+  JSON.stringify(DB.W) === JSON.stringify(dimOp(DB.Q, DB.U, 1)) &&
+  JSON.stringify(DB.w) === JSON.stringify(dimOp(DB.W, [0, 3, 0, 0], -1)) &&
+  JSON.stringify(DB.F) === JSON.stringify(dimOp(DB.Q, DB.E, 1)) &&
+  JSON.stringify(DB.P) === JSON.stringify(dimOp(DB.W, [0, 0, 1, 0], -1)));
+
+// Umrechnungen: unabhängig von Hand hinterlegte Exponenten
+var CONV_EXPECTED = { 'pF': -12, 'nF': -9, 'µF': -6, 'mm': -3, 'cm': -2, 'mm²': -6, 'cm²': -4, 'mm³': -9, 'cm³': -6,
+  'µAs/cm²': -2, 'nAs/mm': -6, 'kV/cm': 5, 'mV/µm': 3, 'nAs/cm³': -3, 'µs': -6, 'ms': -3, 'kV': 3, 'mV': -3 };
+var convBad = St.CONVERSIONS.filter(function (c) { return St.conversionExponent(c) !== CONV_EXPECTED[c.text]; });
+ok('Umrechnungen: ' + St.CONVERSIONS.length + ' Exponenten stimmen mit der Probe überein', convBad.length === 0 && St.CONVERSIONS.length === Object.keys(CONV_EXPECTED).length,
+  convBad.map(function (c) { return c.text + ' ' + St.conversionExponent(c); }).join(', '));
+// zweite Probe über die Einheitentabelle von grade.js, wo vorhanden
+var convBad2 = St.CONVERSIONS.filter(function (c) {
+  if (!(c.text in Grade.UNITS) || !(c.siUnit in Grade.UNITS)) return false;
+  return Math.abs(Grade.UNITS[c.text] / Grade.UNITS[c.siUnit] / Math.pow(10, St.conversionExponent(c)) - 1) > 1e-9;
+});
+ok('Umrechnungen: Probe mit Einheitentabelle aus grade.js', convBad2.length === 0, convBad2.map(function (c) { return c.text; }).join(', '));
+ok('Umrechnungen: mind. 3 falsche Exponenten je Eintrag', St.CONVERSIONS.every(function (c) { return St.conversionMistakes(c).length >= 3; }));
+
+// Dimensionsprobe: richtige Formeln stimmen, Fehlervarianten nicht
+var formBad = [];
+St.FORMULAS.forEach(function (f) {
+  var lhs = JSON.stringify(St.DIM[f.lhs]);
+  if (JSON.stringify(St.formulaDim(f.f)) !== lhs) formBad.push(f.name + ' (richtig stimmt nicht)');
+  f.wrong.forEach(function (w) { if (JSON.stringify(St.formulaDim(w.f)) === lhs) formBad.push(f.name + ': ' + w.html); });
+});
+ok('Formeln: ' + St.FORMULAS.length + ' richtige stimmen dimensionsmäßig, alle Varianten nicht', formBad.length === 0, formBad.join('; '));
 
 // ---------------------------------------------------------------------
 console.log('\nLernverlauf (history.js)');

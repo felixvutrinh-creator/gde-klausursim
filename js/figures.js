@@ -709,12 +709,127 @@ var Fig = (function () {
     return svg(330, 175, body);
   }
 
+  // =====================================================================
+  //  Abbildungen der Altklausur-Rechenaufgaben
+  // =====================================================================
+
+  // Ladungsbilanz: Metallstück mit Masse und Stoff
+  function ladungsbilanz(massLabel, stoffLabel) {
+    var body = rect(40, 30, 150, 80, 'metal') + text(115, 66, stoffLabel, 'middle') + text(115, 90, massLabel, 'middle');
+    body += arrow(205, 70, 265, 70) + text(275, 66, 'Elektronen:', 'start', 'muted') + text(275, 88, 'N_e, Q = ?', 'start');
+    return svg(380, 140, body);
+  }
+
+  // Zwei Körper mit Masse und Ladung im Abstand r (Coulomb gegen Gravitation)
+  function gravitation(label1, label2, sign1, sign2, distLabel) {
+    var y = 60, x1 = 70, x2 = 310;
+    var body = charge(x1, y, sign1, label1, 0, -20) + charge(x2, y, sign2, label2, 0, -20);
+    body += dim(x1, y + 26, x2, y + 26, distLabel, -12);
+    return svg(380, 125, body);
+  }
+
+  // Pendel: zwei geladene Kugeln an Fäden vom selben Aufhängepunkt
+  function pendel(qLabel, aLabel, alphaDeg) {
+    var cx = 190, top = 20, L = 130;
+    var al = Math.min(alphaDeg, 35) * Math.PI / 180;           // Darstellung: höchstens 35°
+    var dx = L * Math.sin(al), dy = L * Math.cos(al);
+    var x1 = cx - dx, x2 = cx + dx, y = top + dy;
+    var body = line(cx - 60, top, cx + 60, top, 'thick');
+    body += line(cx, top, cx, y + 10, 'dash');
+    body += line(cx, top, x1, y) + line(cx, top, x2, y);
+    // Winkelbogen rechts
+    var r = 38;
+    body += '<path class="thin" d="M' + cx + ',' + (top + r) + ' A' + r + ',' + r + ' 0 0 0 ' +
+      (cx + r * Math.sin(al)).toFixed(1) + ',' + (top + r * Math.cos(al)).toFixed(1) + '"/>';
+    body += text(cx + 8, top + r + 14, 'α', 'start');
+    body += charge(x1, y, 1, qLabel, -16, 4) + charge(x2, y, 1, qLabel, 16, 4);
+    body += dim(x1, y + 28, cx, y + 28, aLabel, -12) + dim(cx, y + 28, x2, y + 28, aLabel, -12);
+    return svg(380, y + 52, body);
+  }
+
+  // Senkrechter Plattenkondensator, bis zur Höhe h mit Flüssigkeit gefüllt
+  function teilgefuellt(hFrac, labels) {
+    var x0 = 150, gap = 70, top = 20, H = 150, pw = 7;
+    var hpx = H * hFrac;
+    var body = rect(x0 + pw, top + H - hpx, gap, hpx, 'diel') + text(x0 + pw + gap / 2, top + H - hpx / 2 + 5, labels.eps, 'middle');
+    body += text(x0 + pw + gap / 2, top + (H - hpx) / 2 + 5, 'Luft', 'middle', 'muted');
+    body += line(x0 + pw - 30, top + H - hpx, x0 + pw + gap + 30, top + H - hpx, 'dash');
+    body += rect(x0, top, pw, H, 'plate') + rect(x0 + pw + gap, top, pw, H, 'plate');
+    // Maße
+    body += dim(x0 - 20, top, x0 - 20, top + H, labels.H, 8, 'end');
+    body += dim(x0 + 2 * pw + gap + 22, top + H - hpx, x0 + 2 * pw + gap + 22, top + H, labels.h, -8, 'start');
+    body += dim(x0 + pw, top + H + 18, x0 + pw + gap, top + H + 18, labels.d, -12);
+    if (labels.note) body += text(x0 + pw + gap / 2, top + H + 50, labels.note, 'middle', 'muted');
+    return svg(400, top + H + 62, body);
+  }
+
+  // Leitende Kugelschale (r_i, r_a) mit Punktladung q im Mittelpunkt und Aufpunkt P
+  function kugelschale(p, notes) {
+    var rP = p.r;
+    return concentric([
+      { r: p.ra, cls: 'metal', label: 'r_a', angle: 40 },
+      { r: p.ri, cls: 'cavity', label: 'r_i', angle: 150 },
+      { r: rP, cls: 'dash', label: '', angle: 0 }
+    ], {
+      maxPx: 100, side: 260,
+      center: function (cx, cy) { return circle(cx, cy, 8, p.q > 0 ? 'pos' : 'neg') + text(cx, cy + 4, p.q > 0 ? '+' : '−', 'middle', 'sign small') + text(cx + 10, cy + 20, 'q', 'start'); },
+      extra: function (cx, cy, sc) { return point(cx + rP * sc * Math.cos(-0.6), cy - rP * sc * Math.sin(-0.6), 'P', 8, 10); },
+      notes: notes
+    });
+  }
+
+  // Teilweise (flächenteilig) gefülltes Dielektrikum: Fall abgeklemmt und Fall an der Quelle
+  function energieZwei(f, epsLabel) {
+    function panel(x, title, src) {
+      var width = 130, top = 40, pw = 6, gap = 50;
+      var b = text(x + width / 2, top - 14, title, 'middle', 'muted');
+      b += rect(x, top + pw, width * f, gap, 'diel') + text(x + width * f / 2, top + pw + gap / 2 + 5, f >= 0.5 ? epsLabel : '', 'middle');
+      if (f < 1) b += line(x + width * f, top + pw, x + width * f, top + pw + gap, 'dash');
+      b += rect(x, top, width, pw, 'plate') + rect(x, top + pw + gap, width, pw, 'plate');
+      var wx = x - 26, bottom = top + pw + gap, my = (top + bottom + pw) / 2;
+      b += line(x, top + 3, wx, top + 3) + line(x, bottom + 3, wx, bottom + 3);
+      if (src) {
+        b += line(wx, top + 3, wx, my - 5) + line(wx, my + 5, wx, bottom + 3);
+        b += line(wx - 12, my - 5, wx + 12, my - 5) + line(wx - 6, my + 5, wx + 6, my + 5, 'thick') + text(wx - 16, my + 5, 'U_0', 'end');
+      } else {
+        b += circle(wx - 3, top + 3, 3, 'hollow') + circle(wx - 3, bottom + 3, 3, 'hollow');
+      }
+      return b;
+    }
+    var body = panel(90, 'Fall 1: abgeklemmt', false) + panel(380, 'Fall 2: an der Quelle', true);
+    if (f < 0.5) body += text(310, 150, 'Dielektrikum ' + epsLabel + ' füllt einen Teil der Fläche', 'middle', 'muted');
+    return svg(560, 160, body);
+  }
+
+  // Punktladung mit gedachter Gauß-Kugel (Radius r)
+  function punktKugel(notes) {
+    return concentric([{ r: 1, cls: 'dash', label: 'r', angle: 30 }], {
+      maxPx: 80, side: 230,
+      center: function (cx, cy) { return circle(cx, cy, 8, 'pos') + text(cx, cy + 4, '+', 'middle', 'sign small') + text(cx - 12, cy + 20, 'Q', 'end'); },
+      notes: notes
+    });
+  }
+
+  // Würfel (Schrägbild) mit Ladung im Mittelpunkt
+  function wuerfel(qLabel, aLabel) {
+    var x = 80, y = 50, a = 120, o = 45;
+    var body = rect(x, y, a, a, 'ghost');
+    body += '<polygon class="ghost" points="' + x + ',' + y + ' ' + (x + o) + ',' + (y - o * 0.7) + ' ' + (x + a + o) + ',' + (y - o * 0.7) + ' ' + (x + a) + ',' + y + '"/>';
+    body += '<polygon class="ghost" points="' + (x + a) + ',' + y + ' ' + (x + a + o) + ',' + (y - o * 0.7) + ' ' + (x + a + o) + ',' + (y + a - o * 0.7) + ' ' + (x + a) + ',' + (y + a) + '"/>';
+    body += charge(x + a / 2 + o / 2, y + a / 2 - o * 0.35, 1, qLabel, 0, -18);
+    body += dim(x, y + a + 16, x + a, y + a + 16, aLabel, -12);
+    body += text(x + a + o + 20, y + 40, 'geschlossene Würfelfläche', 'start', 'muted');
+    return svg(500, y + a + 40, body);
+  }
+
   return {
     capChange: capChange, chargesChange: chargesChange, pointChange: pointChange, lineChange: lineChange,
     layers: layers, interfaceFig: interfaceFig, faradayFig: faradayFig, influenzFig: influenzFig,
     dipoleFig: dipoleFig, gaussOutsideFig: gaussOutsideFig, gaussRadiusFig: gaussRadiusFig,
     hollowFig: hollowFig, sphereInsideFig: sphereInsideFig, equipotentialFig: equipotentialFig,
     circuitFig: circuitFig, electronFig: electronFig,
+    ladungsbilanz: ladungsbilanz, gravitation: gravitation, pendel: pendel, teilgefuellt: teilgefuellt,
+    kugelschale: kugelschale, energieZwei: energieZwei, wuerfel: wuerfel, punktKugel: punktKugel, plateCap: plateCap,
     coulomb: coulomb, feldPunkt: feldPunkt, superposition: superposition, platte: platte,
     energieKraft: energieKraft, gaussKugel: gaussKugel, gaussZylinder: gaussZylinder,
     potentialArbeit: potentialArbeit, linienSpannung: linienSpannung, schichtReihe: schichtReihe,

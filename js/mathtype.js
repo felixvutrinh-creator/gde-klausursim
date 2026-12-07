@@ -13,7 +13,8 @@ var MathType = (function () {
 
   var OPERATORS = 'πΔΣ∮∫∂';
   var UNIT_WORDS = ['m', 'cm', 'mm', 'µm', 'km', 'A', 'As', 'mAs', 'µAs', 'nAs', 'pAs', 's', 'V', 'kV', 'mV', 'MV',
-    'F', 'µF', 'nF', 'pF', 'N', 'mN', 'µN', 'nN', 'J', 'mJ', 'µJ', 'nJ', 'W', 'Ws', 'VAs', 'Vm', 'Vs'];
+    'F', 'µF', 'nF', 'pF', 'N', 'mN', 'µN', 'nN', 'pN', 'fN', 'J', 'mJ', 'µJ', 'nJ', 'W', 'Ws', 'VAs', 'Vm', 'Vs',
+    'mol', 'mmol', 'g', 'mg', 'kg', 'nm', 'kAs', 'MAs'];
   // Abkürzungen aus Großbuchstaben, die keine Variablenprodukte sind
   var ABBREVIATIONS = ['MC', 'RAD', 'DEG', 'SI', 'TU'];
 

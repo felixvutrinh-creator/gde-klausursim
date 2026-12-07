@@ -14,6 +14,7 @@
       <button id="mode-exam" class="tab active" type="button">Klausurmodus</button>
       <button id="mode-practice" class="tab" type="button">Übungsmodus</button>
       <button id="mode-errors" class="tab" type="button">Fehlermodus</button>
+      <button id="mode-drill" class="tab" type="button">SI-Drill</button>
       <button id="mode-weak" class="tab" type="button">Schwächen</button>
     </nav>
     <div class="exam-controls" id="exam-controls">
@@ -69,6 +70,16 @@
       <ol id="errors-list" class="task-list"></ol>
     </div>
 
+    <!-- SI-Drill: 10 schnelle Einheiten- und Umrechnungsfragen -->
+    <div id="drill-view" hidden>
+      <section class="mode-intro">
+        <h2>SI-Drill</h2>
+        <p class="muted">10 schnelle Fragen zu Einheiten und Umrechnungen in SI, ohne Timer. Antwort anklicken, sofort sehen, ob sie stimmt. Am Ende: Trefferquote und deine häufigsten Fehlerarten.</p>
+        <div id="drill-progress" class="drill-progress"></div>
+      </section>
+      <ol id="drill-list" class="task-list"></ol>
+    </div>
+
     <!-- Schwächen: gespeicherte Fehler und Statistik -->
     <div id="weak-view" hidden></div>
   </main>
@@ -80,6 +91,7 @@
   <script src="js/grade.js"></script>
   <script src="js/mathtype.js"></script>
   <script src="js/figures.js"></script>
+  <script src="js/statements.js"></script>
   <script src="js/tasks.js"></script>
   <script src="js/history.js"></script>
   <script src="js/ui.js"></script>

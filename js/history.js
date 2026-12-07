@@ -39,7 +39,7 @@ var History = (function () {
     var items = [];
     var kinds = [];
     if (task.kind === 'mc') {
-      var kindMC = res.chosen === null ? 'leer' : 'mc';
+      var kindMC = res.diag ? res.diag.kind : (res.chosen === null ? 'leer' : 'mc');
       kinds.push(kindMC);
       items.push({
         label: 'Antwort',

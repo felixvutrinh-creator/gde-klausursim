@@ -15,6 +15,7 @@ var RNG = (typeof module !== 'undefined') ? require('./rng.js') : RNG;
 var Phys = (typeof module !== 'undefined') ? require('./physics.js') : Phys;
 var Grade = (typeof module !== 'undefined') ? require('./grade.js') : Grade;
 var Fig = (typeof module !== 'undefined') ? require('./figures.js') : Fig;
+var St = (typeof module !== 'undefined') ? require('./statements.js') : Statements;
 
 var Tasks = (function () {
 
@@ -879,6 +880,345 @@ var Tasks = (function () {
   };
 
   // =====================================================================
+  //  Rechenaufgaben nach dem Muster der Altklausuren / Übungsblätter
+  // =====================================================================
+
+  // ---------- Ladungsbilanz (Blatt 1) ----------
+  var STOFFE = [
+    { name: 'Kupfer', sym: 'Cu', M: 63.55e-3, Z: 29 },
+    { name: 'Aluminium', sym: 'Al', M: 26.98e-3, Z: 13 },
+    { name: 'Eisen', sym: 'Fe', M: 55.85e-3, Z: 26 },
+    { name: 'Silber', sym: 'Ag', M: 107.87e-3, Z: 47 },
+    { name: 'Gold', sym: 'Au', M: 196.97e-3, Z: 79 },
+    { name: 'Zink', sym: 'Zn', M: 65.38e-3, Z: 30 }
+  ];
+
+  CALC.ladungsbilanz = {
+    title: 'Ladungsbilanz: Elektronen in einer Stoffmenge',
+    params: function (rng) {
+      var inMg = rng.next() < 0.35;
+      return {
+        stoff: rng.pick(STOFFE),
+        m: inMg ? rng.pick([100, 200, 250, 500]) * 1e-6 : rng.pick([1, 2, 5, 10, 20, 50]) * 1e-3,
+        mUnit: inMg ? 'mg' : 'g'
+      };
+    },
+    build: function (p) {
+      var s = p.stoff;
+      var r = Phys.electronCharge(p.m, s.M, s.Z);    // n = m/M, N = n·N_A, N_e = Z·N, Q = N_e·e
+      var fn = field('n', 'n', r.n, ['mol', 'mmol']);
+      var fNe = field('Ne', 'N<sub>e</sub>', r.Ne, [''], { bigOk: true });
+      fNe.mistakes.push(mistake(r.N, 'formel', 'Ordnungszahl Z vergessen? Jedes Atom hat Z = ' + s.Z + ' Elektronen: N<sub>e</sub> = Z·N.'));
+      var fQ = field('Q', '|Q|', r.Q, ['As', 'kAs', 'MAs']);
+      fQ.mistakes.push(mistake(r.N * Phys.E_CHARGE, 'formel', 'Z vergessen? Q = Z·N·e, nicht N·e.'));
+      fQ.mistakes.push(mistake(r.Ne, 'formel', 'Mit e multipliziert? Q = N<sub>e</sub>·e mit e = 1,602·10<sup>−19</sup> As.'));
+      var text = 'Ein Stück ' + s.name + ' (' + s.sym + ', Ordnungszahl Z = ' + s.Z + ', molare Masse M = ' + fmt(s.M * 1e3) + NB + 'g/mol) hat die Masse m = ' +
+        show(p.m, p.mUnit) + '. Berechnen Sie die Stoffmenge n, die Anzahl N<sub>e</sub> aller Elektronen im Stück und deren Gesamtladung |Q|. ' +
+        '(N<sub>A</sub> = 6,022·10<sup>23</sup> 1/mol)';
+      var steps = [
+        'Stoffmenge: n = ' + frac('m', 'M') + ' = ' + frac(si(p.m * 1e3, 'g'), fmt(s.M * 1e3) + NB + 'g/mol') + ' = ' + resultLine(fn, 'mol').replace(/^n = /, ''),
+        'Anzahl Atome: N = n·N<sub>A</sub> = ' + fmt(r.N),
+        'Elektronen: N<sub>e</sub> = Z·N = ' + s.Z + ' · ' + fmt(r.N) + ' = <b>' + fmt(r.Ne) + '</b>',
+        'Ladung: |Q| = N<sub>e</sub>·e = ' + resultLine(fQ, 'As').replace(/^\|Q\| = /, '')
+      ];
+      return { text: text, fields: [fn, fNe, fQ], steps: steps,
+        figure: Fig.ladungsbilanz('m = ' + show(p.m, p.mUnit).replace(NB, ' '), s.name + ' (' + s.sym + ')') };
+    }
+  };
+
+  // ---------- Coulomb gegen Gravitation ----------
+  CALC.coulomb_gravitation = {
+    title: 'Coulomb-Kraft gegen Gravitation',
+    params: function (rng) {
+      if (rng.next() < 0.35) {
+        return { variant: 'ep', r: rng.pick([1, 2, 3, 5]) * 1e-10 };
+      }
+      return {
+        variant: 'kugeln',
+        m: rng.pick([1, 2, 5, 10, 20]) * 1e-3,
+        Q1: rng.pick([1, 2, 3, 5, 10]) * 1e-9,
+        Q2: rng.sign() * rng.pick([1, 2, 3, 5, 10]) * 1e-9,
+        r: rng.pick([5, 10, 20, 50]) * 1e-2
+      };
+    },
+    build: function (p) {
+      var m1, m2, Q1, Q2, text, fig;
+      if (p.variant === 'ep') {
+        m1 = Phys.M_E; m2 = Phys.M_P; Q1 = -Phys.E_CHARGE; Q2 = Phys.E_CHARGE;
+        text = 'Ein Elektron und ein Proton haben den Abstand r = ' + show(p.r, 'nm') + '. Berechnen Sie die Beträge der Coulomb-Kraft F<sub>C</sub> und der Gravitationskraft F<sub>G</sub> sowie das Verhältnis F<sub>C</sub>/F<sub>G</sub>. ' +
+          '(m<sub>e</sub> = 9,109·10<sup>−31</sup> kg, m<sub>p</sub> = 1,673·10<sup>−27</sup> kg, G = 6,674·10<sup>−11</sup> Nm²/kg²)';
+        fig = Fig.gravitation('e: m_e, −e', 'p: m_p, +e', -1, 1, 'r = ' + show(p.r, 'nm').replace(NB, ' '));
+      } else {
+        m1 = m2 = p.m; Q1 = p.Q1; Q2 = p.Q2;
+        text = 'Zwei kleine Kugeln mit je der Masse m = ' + show(p.m, 'g') + ' tragen die Ladungen Q<sub>1</sub> = ' + showSigned(p.Q1, 'nAs') + ' und Q<sub>2</sub> = ' + showSigned(p.Q2, 'nAs') +
+          ' und haben den Abstand r = ' + show(p.r, 'cm') + ' (Vakuum). Berechnen Sie die Beträge der Coulomb-Kraft F<sub>C</sub> und der Gravitationskraft F<sub>G</sub> sowie das Verhältnis F<sub>C</sub>/F<sub>G</sub>. ' +
+          '(G = 6,674·10<sup>−11</sup> Nm²/kg²)';
+        fig = Fig.gravitation('m, Q_1', 'm, Q_2', Q1, Q2, 'r = ' + show(p.r, 'cm').replace(NB, ' '));
+      }
+      var FC = Math.abs(Phys.coulombForce(Q1, Q2, p.r));     // Coulomb-Gesetz
+      var FG = Phys.gravityForce(m1, m2, p.r);              // Gravitationsgesetz
+      var ratio = FC / FG;
+      var fC = field('FC', 'F<sub>C</sub>', FC, ['N', 'mN', 'µN', 'nN']);
+      fC.mistakes.push(mistake(Math.abs(Phys.pointField(Q1, p.r)), 'eine_ladung', 'Nur eine Ladung eingesetzt? Für die Kraft braucht man Q₁·Q₂.'));
+      var fG = field('FG', 'F<sub>G</sub>', FG, ['N', 'µN', 'nN', 'pN', 'fN']);
+      fG.mistakes.push(mistake(Phys.G_GRAV * m1 * m2 / p.r, 'formel', 'Abstand nicht quadriert? F<sub>G</sub> = ' + frac('Gm<sub>1</sub>m<sub>2</sub>', 'r²') + '.'));
+      var fR = field('ratio', 'F<sub>C</sub>/F<sub>G</sub>', ratio, [''], { bigOk: true });
+      var steps = [
+        'Coulomb: F<sub>C</sub> = ' + frac('|Q<sub>1</sub>Q<sub>2</sub>|', '4πε<sub>0</sub>r²') + ' = ' + resultLine(fC, 'N').replace(/^F<sub>C<\/sub> = /, ''),
+        'Gravitation: F<sub>G</sub> = ' + frac('Gm<sub>1</sub>m<sub>2</sub>', 'r²') + ' = ' + resultLine(fG, 'N').replace(/^F<sub>G<\/sub> = /, ''),
+        'Verhältnis: ' + frac('F<sub>C</sub>', 'F<sub>G</sub>') + ' = ' + frac('|Q<sub>1</sub>Q<sub>2</sub>|', '4πε<sub>0</sub>Gm<sub>1</sub>m<sub>2</sub>') + ' = <b>' + fmt(ratio) + '</b> (unabhängig vom Abstand, da beide ∝ ' + frac('1', 'r²') + ')'
+      ];
+      return { text: text, fields: [fC, fG, fR], steps: steps, figure: fig };
+    }
+  };
+
+  // ---------- Pendel: zwei Ladungen im Abstand 2a ----------
+  CALC.pendel = {
+    title: 'Geladene Pendel im Abstand 2a',
+    params: function (rng) {
+      return {
+        Q: rng.pick([10, 20, 30, 50, 100]) * 1e-9,
+        a: rng.pick([2, 3, 4, 5, 6]) * 1e-2,
+        alpha: rng.pick([5, 10, 15, 20, 30])
+      };
+    },
+    build: function (p) {
+      var r = 2 * p.a;                                       // Abstand der Kugeln: 2a
+      var F = Phys.coulombForce(p.Q, p.Q, r);                // F = Q²/(4πε₀(2a)²)
+      var tanA = Math.tan(p.alpha * Math.PI / 180);
+      var m = F / (Phys.G_EARTH * tanA);                     // Gleichgewicht: tan α = F/(mg)
+      var fF = field('F', 'F', F, ['N', 'mN', 'µN']);
+      fF.mistakes.push(mistake(Phys.K * p.Q * p.Q / (2 * p.a * p.a), 'faktor', '(2a)² ≠ 2a²: Der Abstand 2a muss als Ganzes quadriert werden, (2a)² = 4a².'));
+      fF.mistakes.push(mistake(Phys.K * p.Q * p.Q / (p.a * p.a), 'formel', 'Abstand der Kugeln ist 2a, nicht a.'));
+      fF.mistakes.push(mistake(Phys.K * p.Q / (r * r), 'eine_ladung', 'Nur eine Ladung eingesetzt? Für die Kraft braucht man Q·Q = Q².'));
+      var fm = field('m', 'm', m, ['g', 'mg']);
+      fm.mistakes.push(mistake(F / (Phys.G_EARTH * Math.sin(p.alpha * Math.PI / 180)), 'formel', 'sin statt tan? Aus dem Kräftedreieck folgt tan α = ' + frac('F', 'm·g') + '.'));
+      fm.mistakes.push(mistake(F * tanA / Phys.G_EARTH, 'formel', 'tan α steht im Nenner: m = ' + frac('F', 'g · tan α') + '.'));
+      var text = 'Zwei gleiche kleine Kugeln hängen an isolierenden Fäden am selben Punkt. Beide tragen die Ladung Q = ' + show(p.Q, 'nAs') +
+        '. Im Gleichgewicht haben sie den Abstand 2a mit a = ' + show(p.a, 'cm') + ', jeder Faden ist um α = ' + p.alpha + '° gegen die Senkrechte ausgelenkt (Luft, g = 9,81 m/s²). ' +
+        'Berechnen Sie den Betrag der Kraft F zwischen den Kugeln und die Masse m einer Kugel.';
+      var steps = [
+        'Abstand der Ladungen: 2a = ' + show(r, 'cm'),
+        'Coulomb: F = ' + frac('Q²', '4πε<sub>0</sub>(2a)²') + ' = ' + resultLine(fF, 'N').replace(/^F = /, ''),
+        'Kräftegleichgewicht (Gewicht m·g, Fadenkraft, Coulomb-Kraft): tan α = ' + frac('F', 'm·g'),
+        'm = ' + frac('F', 'g · tan α') + ' = ' + resultLine(fm, 'kg').replace(/^m = /, '')
+      ];
+      return { text: text, fields: [fF, fm], steps: steps,
+        figure: Fig.pendel('Q', 'a', p.alpha) };
+    }
+  };
+
+  // ---------- Teilweise gefüllter Kondensator (Füllstand h) ----------
+  CALC.teilgefuellt = {
+    title: 'Teilweise gefüllter Kondensator (Füllstand)',
+    params: function (rng) {
+      var H = rng.pick([10, 20]) * 1e-2;
+      return {
+        b: rng.pick([5, 10, 20]) * 1e-2,
+        H: H,
+        h: rng.pick(H > 0.15 ? [4, 5, 8, 10, 12, 15] : [2, 3, 4, 5, 6, 8]) * 1e-2,
+        d: rng.pick([2, 5, 10]) * 1e-3,
+        epsR: rng.pick([2, 3, 4, 5, 10]),
+        U: rng.pick([100, 200, 500]),
+        ask: rng.pick(['C', 'Q'])
+      };
+    },
+    build: function (p) {
+      // Parallelschaltung: gefüllter Teil (Fläche b·h, ε_r) und leerer Teil (Fläche b·(H−h), Luft)
+      var C1 = Phys.plateCapacitance(p.b * p.h, p.d, p.epsR);
+      var C2 = Phys.plateCapacitance(p.b * (p.H - p.h), p.d, 1);
+      var C = Phys.parallelC(C1, C2);
+      var Cser = Phys.seriesC(C1, C2);
+      var Cfull = Phys.plateCapacitance(p.b * p.H, p.d, p.epsR);
+      var C0 = Phys.plateCapacitance(p.b * p.H, p.d, 1);
+      var Cwrong = Phys.plateCapacitance(p.b * p.h, p.d, p.epsR) + Phys.plateCapacitance(p.b * p.h, p.d, 1);
+      var hints = [
+        [Cser, 'formel', 'Reihe statt parallel? Die Grenzfläche (Flüssigkeitsoberfläche) verläuft entlang der Feldlinien, also Parallelschaltung: C = C<sub>1</sub> + C<sub>2</sub>.'],
+        [Cfull, 'formel', 'Ganz gefüllt gerechnet? Nur der Teil bis zur Höhe h enthält die Flüssigkeit.'],
+        [C0, 'formel', 'Flüssigkeit vergessen? Der untere Teil hat ε<sub>r</sub> = ' + p.epsR + '.'],
+        [Cwrong, 'formel', 'Luftteil hat die Höhe H − h, nicht h.']
+      ];
+      var f;
+      if (p.ask === 'C') {
+        f = field('C', 'C', C, ['pF', 'nF']);
+        hints.forEach(function (h) { f.mistakes.push(mistake(h[0], h[1], h[2])); });
+      } else {
+        f = field('Q', 'Q', C * p.U, ['pAs', 'nAs', 'µAs']);
+        hints.forEach(function (h) { f.mistakes.push(mistake(h[0] * p.U, h[1], h[2])); });
+      }
+      var text = 'Ein Plattenkondensator steht senkrecht in einem Behälter (Plattenbreite b = ' + show(p.b, 'cm') + ', Plattenhöhe H = ' + show(p.H, 'cm') +
+        ', Plattenabstand d = ' + show(p.d, 'mm') + '). Er ist bis zur Höhe h = ' + show(p.h, 'cm') + ' mit einer Flüssigkeit (ε<sub>r</sub> = ' + p.epsR + ') gefüllt, darüber ist Luft. ' +
+        (p.ask === 'C' ? 'Berechnen Sie die Kapazität C.' : 'Am Kondensator liegt die Spannung U = ' + show(p.U, 'V') + '. Berechnen Sie die Ladung Q auf einer Platte.');
+      var steps = [
+        'Die Grenzfläche verläuft entlang der Feldlinien ⇒ zwei Kondensatoren parallel (gleiche Spannung, E stetig).',
+        'gefüllt: C<sub>1</sub> = ' + frac('ε<sub>0</sub>ε<sub>r</sub>·b·h', 'd') + ' = ' + si(C1, 'F'),
+        'Luft: C<sub>2</sub> = ' + frac('ε<sub>0</sub>·b·(H − h)', 'd') + ' = ' + si(C2, 'F'),
+        p.ask === 'C' ? 'C = C<sub>1</sub> + C<sub>2</sub> = ' + resultLine(f, 'F').replace(/^C = /, '')
+          : 'C = C<sub>1</sub> + C<sub>2</sub> = ' + si(C, 'F') + '; Q = CU = ' + resultLine(f, 'As').replace(/^Q = /, '')
+      ];
+      return { text: text, fields: [f], steps: steps,
+        figure: Fig.teilgefuellt(p.h / p.H, { eps: 'ε_r = ' + p.epsR, H: 'H', h: 'h', d: 'd', note: 'Breite b in die Bildebene hinein' }) };
+    }
+  };
+
+  // ---------- Leitende Kugelschale: Influenz und Feld ----------
+  CALC.kugelschale = {
+    title: 'Leitende Kugelschale: Influenz und Feld',
+    params: function (rng) {
+      var ri = rng.pick([3, 4, 5]) * 1e-2;
+      var ra = ri + rng.pick([1, 2]) * 1e-2;
+      var region = rng.pick(['innen', 'aussen']);
+      return {
+        q: rng.sign() * rng.pick([2, 4, 5, 10]) * 1e-9,
+        Qs: rng.pick([-1, 0, 1]) * rng.pick([3, 6, 8, 12]) * 1e-9,
+        ri: ri, ra: ra, region: region,
+        r: region === 'innen' ? ri - rng.pick([1, 2]) * 1e-2 : ra + rng.pick([2, 5, 10]) * 1e-2
+      };
+    },
+    build: function (p) {
+      var Qinner = -p.q;                 // Influenz: Innenseite trägt −q (Gauß in der Wand: Q_ein = 0)
+      var Qouter = p.Qs + p.q;           // Rest der Schalenladung sitzt außen
+      if (Qouter === 0) return null;      // sonst wäre eine Antwort 0
+      var Ein = p.region === 'innen';
+      var Qenc = Ein ? p.q : p.q + p.Qs; // eingeschlossene Ladung bei Radius r
+      var Er = Phys.pointField(Qenc, p.r);   // Gauß mit Kugel vom Radius r, radial (außen positiv)
+
+      var fI = field('Qi', 'Q<sub>innen</sub>', Qinner, ['nAs']);
+      var fA = field('Qa', 'Q<sub>außen</sub>', Qouter, ['nAs']);
+      if (p.Qs !== 0) {
+        fA.mistakes.push(mistake(p.Qs, 'formel', 'Die Ladung q im Innern influenziert −q auf der Innenseite; damit die Gesamtladung Q<sub>S</sub> bleibt, sitzt außen Q<sub>S</sub> + q.'));
+        fA.mistakes.push(mistake(p.Qs - p.q, 'vorzeichen', 'Außen sitzt Q<sub>S</sub> − Q<sub>innen</sub> = Q<sub>S</sub> + q.'));
+      }
+      var fE = field('Er', 'E<sub>r</sub>', Er, ['V/m', 'kV/m']);
+      if (Ein && p.Qs !== 0) fE.mistakes.push(mistake(Phys.pointField(p.q + p.Qs, p.r), 'formel', 'Innerhalb der Schale zählt nur die eingeschlossene Ladung q; die Schalenladung wirkt innen nicht.'));
+      if (!Ein && p.Qs !== 0) {
+        fE.mistakes.push(mistake(Phys.pointField(p.q, p.r), 'formel', 'Außen ist die gesamte eingeschlossene Ladung q + Q<sub>S</sub> wirksam.'));
+        fE.mistakes.push(mistake(Phys.pointField(p.Qs, p.r), 'formel', 'Außen ist die gesamte eingeschlossene Ladung q + Q<sub>S</sub> wirksam, nicht nur Q<sub>S</sub>.'));
+      }
+      var text = 'Eine leitende Kugelschale (Innenradius r<sub>i</sub> = ' + show(p.ri, 'cm') + ', Außenradius r<sub>a</sub> = ' + show(p.ra, 'cm') + ') trägt insgesamt die Ladung Q<sub>S</sub> = ' +
+        (p.Qs === 0 ? '0 (ungeladen)' : showSigned(p.Qs, 'nAs')) + '. In ihrem Mittelpunkt sitzt die Punktladung q = ' + showSigned(p.q, 'nAs') + ' (sonst Vakuum). ' +
+        'Berechnen Sie die Ladung auf der Innenseite und auf der Außenseite der Schale (mit Vorzeichen) sowie die radiale Feldstärke E<sub>r</sub> im Punkt P im Abstand r = ' + show(p.r, 'cm') +
+        ' vom Mittelpunkt (nach außen positiv).';
+      var steps = [
+        'Gauß-Kugel in der Metallwand: E = 0 ⇒ eingeschlossene Ladung 0 ⇒ ' + resultLine(fI, 'As').replace(/ = [^=]*?=/, ' = −q ='),
+        'Ladungserhaltung der Schale: Q<sub>außen</sub> = Q<sub>S</sub> − Q<sub>innen</sub> = Q<sub>S</sub> + q = <b>' + show(Qouter, 'nAs') + '</b>',
+        (Ein ? 'r < r<sub>i</sub>: eingeschlossen ist nur q' : 'r > r<sub>a</sub>: eingeschlossen ist q + Q<sub>S</sub> = ' + show(Qenc, 'nAs')) +
+          '; E<sub>r</sub> = ' + frac('Q<sub>ein</sub>', '4πε<sub>0</sub>r²') + ' = ' + resultLine(fE, 'V/m').replace(/^E<sub>r<\/sub> = /, '')
+      ];
+      return { text: text, fields: [fI, fA, fE], steps: steps,
+        figure: Fig.kugelschale(p, ['r_i = ' + show(p.ri, 'cm').replace(NB, ' '), 'r_a = ' + show(p.ra, 'cm').replace(NB, ' '),
+          'q = ' + showSigned(p.q, 'nAs').replace(NB, ' '), 'Q_S = ' + (p.Qs === 0 ? '0' : showSigned(p.Qs, 'nAs').replace(NB, ' ')), 'P: r = ' + show(p.r, 'cm').replace(NB, ' ')]) };
+    }
+  };
+
+  // ---------- Energie in zwei Fällen: abgeklemmt / an der Quelle ----------
+  // SKRIPT-CHECK (Energie)
+  CALC.energie_zwei_faelle = {
+    title: 'Energie beim Einschieben: abgeklemmt und an der Quelle',
+    params: function (rng) {
+      return {
+        A: rng.pick([50, 100, 200]) * 1e-4,
+        d: rng.pick([1, 2, 4]) * 1e-3,
+        U0: rng.pick([100, 200, 500]),
+        epsR: rng.pick([2, 3, 4, 5, 6]),
+        f: rng.pick([1, 0.5, 0.25, 0.75])
+      };
+    },
+    build: function (p) {
+      var C0 = Phys.plateCapacitance(p.A, p.d, 1);
+      // flächenteilig gefüllt = Parallelschaltung: C' = C₀·(1 − f) + C₀·ε_r·f
+      var C1 = Phys.parallelC(Phys.plateCapacitance(p.A * (1 - p.f), p.d, 1), Phys.plateCapacitance(p.A * p.f, p.d, p.epsR));
+      var W1 = Phys.energyCU(C0, p.U0);                     // W = ½CU²
+      var rAb = C0 / C1;                                     // Q fest: W = Q²/(2C) ⇒ W₂/W₁ = C₀/C'
+      var rQu = C1 / C0;                                     // U fest: W = ½CU² ⇒ W₂/W₁ = C'/C₀
+      var fW = field('W1', 'W<sub>1</sub>', W1, ['nJ', 'µJ', 'mJ']);
+      fW.mistakes.push(mistake(C0 * p.U0 * p.U0, 'faktor', 'W = ½CU², der Faktor ½ fehlt.'));
+      var fAb = field('rAb', 'W<sub>2</sub>/W<sub>1</sub> (Fall 1)', rAb, ['']);
+      var fQu = field('rQu', 'W<sub>2</sub>/W<sub>1</sub> (Fall 2)', rQu, ['']);
+      if (p.f !== 1) {
+        fAb.mistakes.push(mistake(1 / p.epsR, 'formel', 'Ganz gefüllt gerechnet? Nur der Anteil ' + fmt(p.f) + ' der Fläche enthält das Dielektrikum: C\' = C<sub>0</sub>(1 − f + fε<sub>r</sub>).'));
+        fQu.mistakes.push(mistake(p.epsR, 'formel', 'Ganz gefüllt gerechnet? Nur der Anteil ' + fmt(p.f) + ' der Fläche enthält das Dielektrikum: C\' = C<sub>0</sub>(1 − f + fε<sub>r</sub>).'));
+      }
+      var fillText = p.f === 1 ? 'den ganzen Raum zwischen den Platten ausfüllt'
+        : 'den Anteil ' + fmt(p.f * 100) + NB + '% der Plattenfläche über die ganze Dicke d ausfüllt';
+      var text = 'Ein Luft-Plattenkondensator (A = ' + show(p.A, 'cm²') + ', d = ' + show(p.d, 'mm') + ') wird auf U<sub>0</sub> = ' + show(p.U0, 'V') +
+        ' aufgeladen. Danach wird ein Dielektrikum (ε<sub>r</sub> = ' + p.epsR + ') eingeschoben, das ' + fillText + '. ' +
+        'Fall 1: Der Kondensator wurde vorher von der Quelle getrennt. Fall 2: Er bleibt an der Quelle. ' +
+        'Berechnen Sie die Energie W<sub>1</sub> vor dem Einschieben und in beiden Fällen das Verhältnis W<sub>2</sub>/W<sub>1</sub> (nachher/vorher).';
+      var steps = [
+        'C<sub>0</sub> = ' + frac('ε<sub>0</sub>A', 'd') + ' = ' + si(C0, 'F') + '; W<sub>1</sub> = ½C<sub>0</sub>U<sub>0</sub>² = ' + resultLine(fW, 'J').replace(/^W<sub>1<\/sub> = /, ''),
+        'nachher (flächenteilig = parallel): C\' = C<sub>0</sub>(1 − f) + C<sub>0</sub>ε<sub>r</sub>f = ' + si(C1, 'F') + ' (f = ' + fmt(p.f) + ')',
+        'Fall 1, Q fest: W = ' + frac('Q²', '2C') + ' ⇒ ' + frac('W<sub>2</sub>', 'W<sub>1</sub>') + ' = ' + frac('C<sub>0</sub>', 'C\'') + ' = <b>' + fmt(rAb) + '</b> (Energie sinkt, das Dielektrikum wird hineingezogen)',
+        'Fall 2, U fest: W = ½CU² ⇒ ' + frac('W<sub>2</sub>', 'W<sub>1</sub>') + ' = ' + frac('C\'', 'C<sub>0</sub>') + ' = <b>' + fmt(rQu) + '</b> (die Quelle liefert Ladung und Energie nach)'
+      ];
+      return { text: text, fields: [fW, fAb, fQu], steps: steps, figure: Fig.energieZwei(p.f, 'ε_r = ' + p.epsR) };
+    }
+  };
+
+  // ---------- Flussdichte und Fluss aus der Ladung ----------
+  CALC.flussdichte = {
+    title: 'Verschiebungsfluss und Flussdichte',
+    params: function (rng) {
+      var variant = rng.pick(['wuerfel', 'platte', 'kugel']);
+      return {
+        variant: variant,
+        Q: rng.pick([2, 3, 5, 6, 10, 12, 20]) * 1e-9,
+        Qp: rng.pick([0.1, 0.2, 0.5, 1]) * 1e-6,
+        a: rng.pick([2, 5, 10]) * 1e-2,
+        A: rng.pick([50, 100, 200]) * 1e-4,
+        r: rng.pick([2, 5, 10, 20]) * 1e-2,
+        epsR: rng.pick([1, 2, 3, 4]),
+        dUnit: rng.pick(['µAs/cm²', 'As/m²'])
+      };
+    },
+    build: function (p) {
+      var text, fields, steps, fig;
+      if (p.variant === 'wuerfel') {
+        // Gauß: Gesamtfluss = eingeschlossene Ladung; Symmetrie: je Würfelfläche ein Sechstel
+        var fT = field('Psi', 'Ψ<sub>ges</sub>', p.Q, ['nAs']);
+        fT.mistakes.push(mistake(p.Q / Phys.EPS0, 'formel', 'Das ist der Fluss von E (Q/ε<sub>0</sub>). Gefragt ist der Fluss von D: Ψ = Q<sub>ein</sub>.'));
+        var fS = field('Psi1', 'Ψ<sub>Fläche</sub>', p.Q / 6, ['nAs', 'pAs']);
+        fS.mistakes.push(mistake(p.Q / 4, 'faktor', 'Ein Würfel hat 6 Flächen, nicht 4.'));
+        text = 'Eine Punktladung Q = ' + show(p.Q, 'nAs') + ' sitzt im Mittelpunkt eines gedachten Würfels mit der Kantenlänge a = ' + show(p.a, 'cm') +
+          '. Wie groß ist der Verschiebungsfluss Ψ = ∮D·dA durch die gesamte Würfeloberfläche und durch eine einzelne Würfelfläche?';
+        steps = ['Gauß: Ψ<sub>ges</sub> = Q<sub>ein</sub> = <b>' + show(p.Q, 'nAs') + '</b> (unabhängig von a)',
+          'Symmetrie: alle 6 Flächen gleich ⇒ Ψ<sub>Fläche</sub> = ' + frac('Q', '6') + ' = <b>' + show(p.Q / 6, fS.unit) + '</b>'];
+        fields = [fT, fS];
+        fig = Fig.wuerfel('Q', 'a');
+      } else if (p.variant === 'platte') {
+        var D = p.Qp / p.A;                                   // D = Q/A (Gauß, Feld nur zwischen den Platten)
+        var E = D / Phys.eps(p.epsR);                         // E = D/(ε₀ε_r)
+        var fD = field('D', 'D', D, [p.dUnit]);
+        fD.mistakes.push(mistake(D * Phys.eps(p.epsR), 'formel', 'D = ' + frac('Q', 'A') + ' hängt nicht von ε ab.'));
+        fD.mistakes.push(mistake(D / 2, 'faktor', 'Beim Plattenkondensator liegt das ganze Feld zwischen den Platten: D = ' + frac('Q', 'A') + ', nicht ' + frac('Q', '2A') + '.'));
+        var fE = field('E', 'E', E, ['V/m', 'kV/m', 'MV/m']);
+        if (p.epsR !== 1) fE.mistakes.push(mistake(D / Phys.EPS0, 'formel', 'ε<sub>r</sub> vergessen: E = ' + frac('D', 'ε<sub>0</sub>ε<sub>r</sub>') + '.'));
+        text = 'Die Platten eines Plattenkondensators (Fläche A = ' + show(p.A, 'cm²') + ') tragen die Ladungen ±' + show(p.Qp, 'µAs') + '. Zwischen den Platten ist ' +
+          (p.epsR === 1 ? 'Luft' : 'ein Dielektrikum mit ε<sub>r</sub> = ' + p.epsR) + '. Berechnen Sie die Verschiebungsdichte D (in ' + p.dUnit + ') und die Feldstärke E zwischen den Platten.';
+        steps = ['Gauß (Dose um eine Platte, Feld nur innen): D = ' + frac('Q', 'A') + ' = ' + si(D, 'As/m²') + (p.dUnit !== 'As/m²' ? ' = <b>' + show(D, p.dUnit) + '</b>' : ''),
+          'E = ' + frac('D', 'ε<sub>0</sub>ε<sub>r</sub>') + ' = ' + resultLine(fE, 'V/m').replace(/^E = /, '')];
+        fields = [fD, fE];
+        fig = Fig.plateCap({ layers: [{ h: 60, diel: p.epsR !== 1, label: p.epsR === 1 ? 'Luft' : 'ε_r = ' + p.epsR }], leftTop: '+Q', leftBottom: '−Q', topLabel: 'Fläche A' });
+      } else {
+        var Dk = p.Q / (4 * Math.PI * p.r * p.r);             // D = Q/(4πr²)
+        var Ek = Dk / Phys.eps(p.epsR);
+        var fDk = field('D', 'D', Dk, ['µAs/m²', 'nAs/m²']);
+        fDk.mistakes.push(mistake(Dk / Phys.eps(p.epsR), 'formel', 'Das ist E. D = ' + frac('Q', '4πr²') + ' enthält kein ε.'));
+        fDk.mistakes.push(mistake(p.Q / (2 * Math.PI * p.r), 'formel', 'Kugelfläche ist 4πr², nicht 2πr (Zylinder).'));
+        var fEk = field('E', 'E', Ek, ['V/m', 'kV/m']);
+        if (p.epsR !== 1) fEk.mistakes.push(mistake(Dk / Phys.EPS0, 'formel', 'ε<sub>r</sub> vergessen: E = ' + frac('D', 'ε<sub>0</sub>ε<sub>r</sub>') + '.'));
+        text = 'Eine Punktladung Q = ' + show(p.Q, 'nAs') + ' befindet sich ' + (p.epsR === 1 ? 'im Vakuum' : 'in einem Medium mit ε<sub>r</sub> = ' + p.epsR) +
+          '. Berechnen Sie die Verschiebungsdichte D und die Feldstärke E im Abstand r = ' + show(p.r, 'cm') + '.';
+        steps = ['Gauß mit Kugel vom Radius r: D·4πr² = Q ⇒ D = ' + frac('Q', '4πr²') + ' = ' + resultLine(fDk, 'As/m²').replace(/^D = /, ''),
+          'E = ' + frac('D', 'ε<sub>0</sub>ε<sub>r</sub>') + ' = ' + resultLine(fEk, 'V/m').replace(/^E = /, '')];
+        fields = [fDk, fEk];
+        fig = Fig.punktKugel(['Gauß-Kugel um die Ladung', 'Radius r = ' + show(p.r, 'cm').replace(NB, ' '), p.epsR === 1 ? 'Vakuum' : 'ε_r = ' + p.epsR]);
+      }
+      return { text: text, fields: fields, steps: steps, figure: fig };
+    }
+  };
+
+  // =====================================================================
   //  MULTIPLE CHOICE
   // =====================================================================
 
@@ -1363,6 +1703,376 @@ var Tasks = (function () {
   };
 
   // =====================================================================
+  //  MC aus den Datenbanken (statements.js): Wahr/Falsch, Kombination,
+  //  Dimensionsprobe, Einheiten, Umrechnung, Faktoren aus Formeln
+  // =====================================================================
+
+  // Zehnerpotenz als Text: pow10Text(3, -4, 'm²') -> "3·10⁻⁴ m²"
+  function pow10Text(a, e, unit) {
+    var num = e === 0 ? String(a) : a + '·10<sup>' + (e < 0 ? '−' + (-e) : e) + '</sup>';
+    return num + (unit ? NB + unit : '');
+  }
+
+  // Dimension [kg, m, s, A] als Einheitentext "kg·m/(A·s³)"
+  function dimText(d) {
+    var names = ['kg', 'm', 's', 'A'];
+    var SUP = { 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶' };
+    var up = [], down = [];
+    for (var i = 0; i < 4; i++) {
+      if (d[i] === 0) continue;
+      var p = Math.abs(d[i]);
+      var t = names[i] + (p > 1 ? SUP[p] || '^' + p : '');
+      if (d[i] > 0) up.push(t); else down.push(t);
+    }
+    var top = up.length ? up.join('·') : '1';
+    if (!down.length) return top;
+    return top + '/' + (down.length > 1 ? '(' + down.join('·') + ')' : down[0]);
+  }
+
+  // Aussagen eines Themas mit gegebenem Wahrheitswert
+  function statementsOf(thema, wahr) {
+    return St.STATEMENTS.filter(function (s) { return s.thema === thema && s.wahr === wahr; });
+  }
+
+  // Erklärung zu einer Liste von Aussagen: jede mit "wahr/falsch" und Begründung
+  function statementExplanation(list, numbered) {
+    return '<ul class="stmt-expl">' + list.map(function (s, i) {
+      return '<li>' + (numbered ? '(' + (i + 1) + ') ' : '') + '<b>' + (s.wahr ? 'wahr' : 'falsch') + ':</b> ' + s.text +
+        ' <span class="muted">→ ' + s.erklaerung + '</span></li>';
+    }).join('') + '</ul>';
+  }
+
+  // "Welche Aussage ist falsch / wahr?" aus einer Themengruppe.
+  // Die Abweichende (die gesuchte) und die drei anderen kommen bevorzugt aus demselben Thema.
+  function statementMC(rng, group, askFalse) {
+    var themes = St.GROUPS[group];
+    var thema = rng.pick(themes);
+    var odd = rng.pick(statementsOf(thema, !askFalse));     // die gesuchte Aussage
+    var pool;
+    if (rng.next() < 0.75) {
+      pool = statementsOf(thema, askFalse);                  // gleiches Thema
+    } else {
+      pool = [];                                             // gemischt aus der Gruppe
+      themes.forEach(function (t) { pool = pool.concat(statementsOf(t, askFalse)); });
+    }
+    var others = rng.shuffle(pool.slice()).slice(0, 3);
+    var q = makeMC(rng, 'Welche der folgenden Aussagen ist <b>' + (askFalse ? 'falsch' : 'wahr') + '</b>?',
+      odd.text, others.map(function (s) { return s.text; }),
+      statementExplanation([odd].concat(others), false));
+    q.statementIds = [odd.id].concat(others.map(function (s) { return s.id; }));
+    return q;
+  }
+
+  MC.aussage_falsch_A = {
+    title: 'Welche Aussage ist falsch? (Leiter, Feld, Potential, Gauß)', cat: 'wahrfalsch',
+    gen: function (rng) { return statementMC(rng, 'A', true); }
+  };
+  MC.aussage_wahr_A = {
+    title: 'Welche Aussage ist wahr? (Leiter, Feld, Potential, Gauß)', cat: 'wahrfalsch',
+    gen: function (rng) { return statementMC(rng, 'A', false); }
+  };
+  MC.aussage_falsch_B = {
+    title: 'Welche Aussage ist falsch? (Kondensator, Dielektrikum, Energie, Einheiten)', cat: 'wahrfalsch',
+    gen: function (rng) { return statementMC(rng, 'B', true); }
+  };
+  MC.aussage_wahr_B = {
+    title: 'Welche Aussage ist wahr? (Kondensator, Dielektrikum, Energie, Einheiten)', cat: 'wahrfalsch',
+    gen: function (rng) { return statementMC(rng, 'B', false); }
+  };
+
+  // Teilmenge der Nummern als Antworttext: [] -> "keine", alle -> "alle", [2] -> "nur 2", [1,3] -> "nur 1 und 3"
+  function subsetText(nums, k) {
+    if (nums.length === 0) return 'keine';
+    if (nums.length === k) return 'alle';
+    if (nums.length === 1) return 'nur ' + nums[0];
+    return 'nur ' + nums.slice(0, -1).join(', ') + ' und ' + nums[nums.length - 1];
+  }
+
+  // Kombinationsfrage: 3 oder 4 nummerierte Aussagen eines Themas, "Welche sind richtig?"
+  // Die richtige Kombination wird aus den Wahrheitswerten berechnet.
+  MC.aussage_kombi = {
+    title: 'Kombinationsfrage: welche Aussagen sind richtig?', cat: 'wahrfalsch',
+    gen: function (rng) {
+      var thema = rng.pick(St.THEMES);
+      var k = rng.pick([3, 4]);
+      var list = rng.shuffle(St.STATEMENTS.filter(function (s) { return s.thema === thema; })).slice(0, k);
+      // Bitmaske der wahren Aussagen (Bit i = Aussage i+1)
+      var mask = 0;
+      for (var i = 0; i < k; i++) if (list[i].wahr) mask |= (1 << i);
+      function maskNums(m) {
+        var nums = [];
+        for (var j = 0; j < k; j++) if (m & (1 << j)) nums.push(j + 1);
+        return nums;
+      }
+      function bits(m) { var c = 0; while (m) { c += m & 1; m >>= 1; } return c; }
+      // falsche Kombinationen: zuerst die "nahen" (eine Aussage anders bewertet)
+      var others = [];
+      for (var m = 0; m < (1 << k); m++) if (m !== mask) others.push({ m: m, dist: bits(m ^ mask), r: rng.next() });
+      others.sort(function (a, b) { return a.dist - b.dist || a.r - b.r; });
+      var wrongs = others.slice(0, 3).map(function (o) { return subsetText(maskNums(o.m), k); });
+      var text = 'Welche der folgenden Aussagen sind <b>richtig</b>?<ol class="stmts">' +
+        list.map(function (s) { return '<li>' + s.text + '</li>'; }).join('') + '</ol>';
+      var q = makeMC(rng, text, subsetText(maskNums(mask), k), wrongs, statementExplanation(list, true));
+      q.statementIds = list.map(function (s) { return s.id; });
+      return q;
+    }
+  };
+
+  // Dimensionsprobe
+  MC.dimension = {
+    title: 'Dimensionsprobe: welche Formel kann (nicht) stimmen?', cat: 'einheit',
+    gen: function (rng) {
+      var F = St.FORMULAS;
+      var lhsUnit = function (f) { return dimText(St.DIM[f.lhs]); };
+      if (rng.next() < 0.5) {
+        // eine richtige Formel und ihre drei Fehlervarianten: welche kann stimmen?
+        var f = rng.pick(F);
+        var expl = 'Einheitenprobe: Links steht ' + dimText(St.DIM[f.lhs]) + '. ' +
+          f.wrong.map(function (w) { return w.html + ' ergibt ' + dimText(St.formulaDim(w.f)); }).join('; ') + '.';
+        return makeMC(rng, 'Welche der folgenden Formeln für die ' + f.name + ' kann von den Einheiten her stimmen?',
+          f.html, f.wrong.map(function (w) { return w.html; }), expl);
+      }
+      // drei richtige Formeln verschiedener Größen und eine falsche: welche kann NICHT stimmen?
+      var picked = rng.shuffle(F.slice()).slice(0, 4);
+      var bad = rng.pick(picked[0].wrong);
+      var okOnes = picked.slice(1).map(function (f) { return f.html; });
+      return makeMC(rng, 'Welche der folgenden Formeln kann von den Einheiten her <b>nicht</b> stimmen? (ε = ε<sub>0</sub>ε<sub>r</sub>)',
+        bad.html, okOnes,
+        'Rechts ergibt sich ' + dimText(St.formulaDim(bad.f)) + ', links müsste ' + lhsUnit(picked[0]) + ' stehen. Richtig wäre ' + picked[0].html + '.');
+    }
+  };
+
+  // Einträge der Einheitenbank mit paarweise verschiedener Dimension (ohne die Zielgröße)
+  function distinctUnitEntries(rng, target, allowDimensionless) {
+    var seen = [JSON.stringify(target.dim)];
+    var out = [];
+    var pool = rng.shuffle(St.UNIT_BANK.slice());
+    for (var i = 0; i < pool.length && out.length < 3; i++) {
+      var key = JSON.stringify(pool[i].dim);
+      if (seen.indexOf(key) >= 0) continue;
+      if (!allowDimensionless && key === '[0,0,0,0]') continue;
+      seen.push(key);
+      out.push(pool[i]);
+    }
+    return out;
+  }
+
+  MC.einheit_si = {
+    title: 'Einheit in SI-Basiseinheiten', cat: 'einheit',
+    gen: function (rng) {
+      var target = rng.pick(St.UNIT_BANK.filter(function (u) { return u.dim.join() !== '0,0,0,0'; }));
+      var wrong = distinctUnitEntries(rng, target, false);
+      var q = makeMC(rng, 'Wie lautet die Einheit der Größe "' + target.groesse + '" (' + target.symbol + ') in SI-Basiseinheiten (kg, m, s, A)?',
+        target.si, wrong.map(function (u) { return u.si; }),
+        target.groesse + ': ' + target.unit + ' = ' + target.si + '. Die anderen Antworten gehören zu ' +
+        wrong.map(function (u) { return u.groesse + ' (' + u.symbol + ')'; }).join(', ') + '.');
+      q.optionKinds = q.options.map(function (o, i) { return i === q.correctIndex ? null : 'einheit'; });
+      return q;
+    }
+  };
+
+  MC.einheit_groesse = {
+    title: 'Einheit einer Größe', cat: 'einheit',
+    gen: function (rng) {
+      var target = rng.pick(St.UNIT_BANK);
+      var wrong = distinctUnitEntries(rng, target, true);
+      var q = makeMC(rng, 'Welche Einheit hat die Größe "' + target.groesse + '" (' + target.symbol + ')?',
+        target.unit, wrong.map(function (u) { return u.unit; }),
+        target.groesse + ': ' + target.unit + (target.si.indexOf('einheitenlos') < 0 ? ' = ' + target.si : '') + '.');
+      q.optionKinds = q.options.map(function (o, i) { return i === q.correctIndex ? null : 'einheit'; });
+      return q;
+    }
+  };
+
+  // Umrechnung in SI: "Wie viel sind 3 cm² in m²?"
+  MC.umrechnung = {
+    title: 'Umrechnung in SI', cat: 'einheit',
+    gen: function (rng) {
+      var conv = rng.pick(St.CONVERSIONS);
+      var a = rng.randInt(1, 9);
+      var right = St.conversionExponent(conv);
+      // je Fehlerart möglichst einen falschen Exponenten, Rest auffüllen
+      var mistakes = rng.shuffle(St.conversionMistakes(conv));
+      var chosen = [];
+      ['flaechenfaktor', 'praefix', 'exponent'].forEach(function (kind) {
+        for (var i = 0; i < mistakes.length; i++) {
+          if (mistakes[i].kind === kind && chosen.indexOf(mistakes[i]) < 0) { chosen.push(mistakes[i]); return; }
+        }
+      });
+      for (var j = 0; j < mistakes.length && chosen.length < 3; j++) if (chosen.indexOf(mistakes[j]) < 0) chosen.push(mistakes[j]);
+      chosen = chosen.slice(0, 3);
+      // Erklärung: je Teil "1 cm = 10⁻² m", mit Potenz der Beitrag zum Exponenten
+      function sup(e) { return '10<sup>' + String(e).replace('-', '−') + '</sup>'; }
+      var parts = conv.parts.map(function (p) {
+        var pe = St.PREFIX[p[0]];
+        var t = '1' + NB + p[0] + p[2] + ' = ' + sup(pe) + NB + p[2];
+        if (p[1] === 1) return t;
+        var where = p[1] < 0 ? 'im Nenner' : '';
+        var pow = Math.abs(p[1]);
+        return t + ', ' + (where ? where + (pow > 1 ? ' hoch ' + pow : '') : 'hoch ' + pow) + ' ⇒ Beitrag ' + sup(pe * p[1]);
+      });
+      var expl = '<span class="nomath">' + parts.join('; ') + (conv.parts.length > 1 ? '; Exponenten addieren: ' + sup(right) : '') + '</span>' +
+        ' ⇒ ' + a + NB + conv.text + ' = <b>' + pow10Text(a, right, conv.siUnit) + '</b>.';
+      var q = makeMC(rng, 'Rechnen Sie ' + a + NB + conv.text + ' in <span class="nomath">' + conv.siUnit + '</span> um.',
+        pow10Text(a, right, conv.siUnit), chosen.map(function (m) { return pow10Text(a, m.exp, conv.siUnit); }), expl);
+      // Fehlerart je Antwortoption (für Diagnose und SI-Drill)
+      q.optionKinds = q.options.map(function (o, i) {
+        if (i === q.correctIndex) return null;
+        for (var k = 0; k < chosen.length; k++) if (pow10Text(a, chosen[k].exp, conv.siUnit) === o) return chosen[k].kind;
+        return 'exponent';
+      });
+      return q;
+    }
+  };
+
+  // ---------- Faktoren aus Formeln: Plattenkondensator ----------
+  // Zustand eines Plattenkondensators. fixed: 'Q' (abgeklemmt) oder 'U' (an der Quelle).
+  // Q0/U0 = Ladung bzw. Spannung, die fest bleibt. Alles in SI.
+  // SKRIPT-CHECK (Energie, Kraft): W = ½QU, F = Q²/(2εA), w = ½εE²
+  function plateState(A, d, epsR, fixed, value) {
+    var C = Phys.plateCapacitance(A, d, epsR);       // C = ε₀ε_r A / d
+    var Q = fixed === 'Q' ? value : C * value;        // Q = C·U
+    var U = fixed === 'U' ? value : Q / C;            // U = Q/C
+    var E = U / d;                                    // homogenes Feld
+    return {
+      C: C, Q: Q, U: U, E: E,
+      D: Q / A,                                       // D = Q/A
+      W: 0.5 * Q * U,                                 // W = ½QU
+      F: Phys.plateForce(Q, A, epsR),                 // F = Q²/(2εA)
+      w: Phys.energyDensity(E, epsR)                  // w = ½εE²
+    };
+  }
+
+  // Verhältnis -> gekürzter Bruch [Zähler, Nenner] (nur für ganzzahlige Faktoren gedacht)
+  function ratioToFrac(r) {
+    for (var den = 1; den <= 200; den++) {
+      var num = Math.round(r * den);
+      if (num > 0 && Math.abs(num / den - r) < 1e-9 * Math.max(1, r)) return [num, den];
+    }
+    return null;
+  }
+
+  var PLATE_NAMES = {
+    C: 'die Kapazität C', Q: 'die Ladung Q auf den Platten', U: 'die Spannung U zwischen den Platten',
+    E: 'die Feldstärke E zwischen den Platten', D: 'die Verschiebungsdichte D', W: 'die gespeicherte Energie W',
+    F: 'die Kraft F zwischen den Platten', w: 'die Energiedichte w im Feld'
+  };
+  var PLATE_FORMULAS = {
+    C: 'C = ' + frac('εA', 'd'), Q: 'Q = CU', U: 'U = ' + frac('Q', 'C'), E: 'E = ' + frac('U', 'd'),
+    D: 'D = ' + frac('Q', 'A'), W: 'W = ½QU', F: 'F = ' + frac('Q²', '2εA'), w: 'w = ½εE²'
+  };
+
+  // Faktor als kurzer Text für die Erklärung: ×4, ×1/4, unverändert
+  function factorShort(fr2) {
+    var g = gcd(fr2[0], fr2[1]);
+    var n = fr2[0] / g, d = fr2[1] / g;
+    if (n === d) return 'unverändert';
+    return '×' + (d === 1 ? n : frac(n, d));
+  }
+
+  MC.faktor_platte_formel = {
+    title: 'Plattenkondensator: Q fest oder U fest, d, A oder ε_r ändern', cat: 'qualitativ',
+    gen: function (rng) {
+      var fixed = rng.pick(['Q', 'U']);
+      var change = rng.pick(['d', 'A', 'eps']);
+      var n = rng.pick([2, 3, 4]);
+      var up = change === 'eps' ? true : rng.next() < 0.6;      // ε_r: Füllen mit Dielektrikum (×n)
+      var asked = rng.pick(['C', 'Q', 'U', 'E', 'D', 'W', 'F', 'w'].filter(function (x) {
+        if (x === fixed) return false;                           // die feste Größe zu fragen wäre trivial
+        if (x === 'F' && change === 'eps') return false;          // Kraft mit Dielektrikum: nicht eindeutig im Stoff
+        return true;
+      }));
+      var f = up ? n : 1 / n;
+      var A0 = 1e-2, d0 = 1e-3, e0 = 1;
+      var before = plateState(A0, d0, e0, fixed, fixed === 'Q' ? 1e-8 : 100);
+      var after = plateState(change === 'A' ? A0 * f : A0, change === 'd' ? d0 * f : d0, change === 'eps' ? e0 * n : e0, fixed,
+        fixed === 'Q' ? 1e-8 : 100);
+      var ratio = ratioToFrac(after[asked] / before[asked]);
+
+      var how = up ? 'auf das ' + n + '-fache vergrößert' : 'auf ' + frac('1', n) + ' verkleinert';
+      var changeText = change === 'd' ? 'Der Plattenabstand d wird ' + how + '.'
+        : change === 'A' ? 'Die Plattenfläche A wird ' + how + '.'
+        : 'Der Raum zwischen den Platten (vorher Luft) wird vollständig mit einem Dielektrikum ε<sub>r</sub> = ' + n + ' gefüllt.';
+      var fixedText = fixed === 'Q' ? 'Ein geladener Plattenkondensator ist von der Quelle getrennt (Q bleibt fest).'
+        : 'Ein Plattenkondensator bleibt an einer Spannungsquelle angeschlossen (U bleibt fest).';
+
+      // alle Faktoren für die Erklärung
+      var chain = ['C', 'Q', 'U', 'E', asked].filter(function (x, i, arr) { return arr.indexOf(x) === i; }).map(function (x) {
+        return PLATE_FORMULAS[x] + ': ' + factorShort(ratioToFrac(after[x] / before[x]));
+      }).join('; ');
+      var cands = [[n, 1], [1, n], [n * n, 1], [1, n * n], [1, 1]];
+      var q = factorMC(rng, fixedText + ' ' + changeText + ' Wie ändert sich ' + PLATE_NAMES[asked] + '?',
+        ratio, cands, (fixed === 'Q' ? 'Q fest. ' : 'U fest. ') + chain + '.');
+      if (change !== 'A') {
+        var src = fixed === 'Q' ? 'abgeklemmt' : 'quelle';
+        var left = { gap: 30, dimLabel: change === 'd' ? 'd' : '', source: src, uLabel: 'U', title: 'vorher' };
+        var right = { gap: change === 'd' ? Math.round(30 * f) : 30, dimLabel: change === 'd' ? (up ? n + 'd' : 'd/' + n) : '', source: src, uLabel: 'U', title: 'nachher' };
+        if (change === 'eps') { left.gap = right.gap = 50; right.diel = true; right.dielLabel = 'ε_r = ' + n; }
+        q.figure = Fig.capChange(left, right, fixed === 'Q' ? 'von der Quelle getrennt: Q bleibt fest' : 'an der Quelle: U bleibt fest');
+      }
+      return q;
+    }
+  };
+
+  // ---------- Faktoren aus Formeln: Punktladung / geladene Kugel ----------
+  MC.faktor_punkt_formel = {
+    title: 'Punktladung und Kugel: Q, r, R oder ε_r ändern', cat: 'qualitativ',
+    gen: function (rng) {
+      var n = rng.pick([2, 3, 4]);
+      var variant = rng.pick(['punkt', 'punkt', 'kugel']);
+      var cands = [[n, 1], [1, n], [n * n, 1], [1, n * n], [1, 1]];
+      if (variant === 'kugel') {
+        // Leitende Kugel (Radius R, Ladung Q fest): Größen an der Oberfläche und in einem festen Punkt P außen
+        var asked = rng.pick(['Eo', 'phio', 'EP']);
+        var R0 = 0.01, rP = 0.5, Q = 1e-9;
+        function vals(R) {
+          return { Eo: Phys.pointField(Q, R, 1), phio: Phys.pointPotential(Q, R, 1), EP: Phys.pointField(Q, rP, 1) };
+        }
+        var ratio = ratioToFrac(vals(R0 * n)[asked] / vals(R0)[asked]);
+        var names = { Eo: 'die Feldstärke direkt an der Kugeloberfläche', phio: 'das Potential der Kugel (Bezug φ(∞) = 0)',
+          EP: 'die Feldstärke in einem festen Punkt P weit außerhalb der Kugel' };
+        return factorMC(rng, 'Eine leitende Kugel trägt die feste Ladung Q. Ihr Radius R wird auf das ' + n + '-fache vergrößert (Q bleibt gleich, P bleibt außerhalb). Wie ändert sich ' + names[asked] + '?',
+          ratio, cands,
+          'Außen wirkt die Kugel wie eine Punktladung: E = ' + frac('Q', '4πεr²') + ', φ = ' + frac('Q', '4πεr') + '. An der Oberfläche ist r = R, im festen Punkt P hängt nichts von R ab.');
+      }
+      var change = rng.pick(['Q', 'r', 'eps']);
+      var askedP = rng.pick(['F', 'E', 'phi', 'D']);
+      var up = change === 'eps' ? true : rng.next() < 0.6;
+      var f = up ? n : 1 / n;
+      function pv(Q, r, epsR) {
+        return {
+          F: Math.abs(Phys.coulombForce(Q, 1e-9, r, epsR)),   // Kraft auf eine Probeladung q
+          E: Phys.pointField(Q, r, epsR),
+          phi: Phys.pointPotential(Q, r, epsR),
+          D: Q / (4 * Math.PI * r * r)                          // D = Q/(4πr²), ohne ε
+        };
+      }
+      var b = pv(1e-9, 0.1, 1);
+      var a = pv(change === 'Q' ? 1e-9 * f : 1e-9, change === 'r' ? 0.1 * f : 0.1, change === 'eps' ? n : 1);
+      var ratioP = ratioToFrac(a[askedP] / b[askedP]);
+      var how = up ? 'auf das ' + n + '-fache vergrößert' : 'auf ' + frac('1', n) + ' verkleinert';
+      var changeText = change === 'Q' ? 'Die Ladung Q wird ' + how + '.'
+        : change === 'r' ? 'Der Abstand r zum Aufpunkt wird ' + how + '.'
+        : 'Der Raum um die Ladung (vorher Luft) wird mit einem Medium ε<sub>r</sub> = ' + n + ' gefüllt.';
+      var namesP = { F: 'der Betrag der Kraft auf eine Probeladung q im Aufpunkt', E: 'der Betrag der Feldstärke im Aufpunkt',
+        phi: 'das Potential im Aufpunkt (Bezug φ(∞) = 0)', D: 'der Betrag der Verschiebungsdichte D im Aufpunkt' };
+      var formulas = { F: 'F = ' + frac('Qq', '4πεr²'), E: 'E = ' + frac('Q', '4πεr²'), phi: 'φ = ' + frac('Q', '4πεr'), D: 'D = ' + frac('Q', '4πr²') + ' (ohne ε!)' };
+      return factorMC(rng, 'Eine Punktladung Q erzeugt in einem Aufpunkt im Abstand r ein Feld. ' + changeText + ' Wie ändert sich ' + namesP[askedP] + '?',
+        ratioP, cands, formulas[askedP] + ' ⇒ ' + factorShort(ratioP) + '.');
+    }
+  };
+
+  // Kategorie jeder MC-Frage für die Mischung in der Klausur (CONFIG.mcMix).
+  // Neue Typen setzen cat selbst; ältere werden hier nach ihrem Namen eingeordnet.
+  Object.keys(MC).forEach(function (id) {
+    if (MC[id].cat) return;
+    if (id.indexOf('einheit_') === 0) MC[id].cat = 'einheit';
+    else if (id.indexOf('faktor_') === 0) MC[id].cat = 'qualitativ';
+    else if (id === 'reihe_parallel_wert' || id === 'elektron_energie') MC[id].cat = 'rechnung';
+    else MC[id].cat = 'konzept';
+  });
+
+  // =====================================================================
   //  Aufgaben erzeugen
   // =====================================================================
 
@@ -1383,6 +2093,10 @@ var Tasks = (function () {
     }
     if (MC[typeId]) {
       var q = MC[typeId].gen(rng);
+      // Einheiten-Antworten (kg·m/(A·s³), As/V …) nicht als Variablen kursiv setzen
+      if (typeId.indexOf('einheit_') === 0) {
+        q.options = q.options.map(function (o) { return '<span class="nomath">' + o + '</span>'; });
+      }
       q.kind = 'mc';
       q.typeId = typeId;
       q.title = MC[typeId].title;
@@ -1400,15 +2114,40 @@ var Tasks = (function () {
   }
 
   // Erzeugt eine ganze Klausur aus einem Seed. Kein Typ kommt doppelt vor.
+  // MC-Mischung laut CONFIG.mcMix (z. B. mind. 3 Wahr/Falsch, 2 Einheiten/SI, 2 qualitativ), Rest frei.
+  // Keine Aussage aus der Aussagenbank kommt doppelt vor (sonst wird die Aufgabe neu gewürfelt).
   // Jede Aufgabe bekommt einen eigenen Seed, der aus dem Klausur-Seed gezogen wird.
   function makeExam(seed) {
     var rng = RNG.create(seed);
-    var mcIds = rng.shuffle(Object.keys(MC)).slice(0, CONFIG.numMC);
+    var mcIds = pickMCIds(rng, CONFIG.numMC);
     var calcIds = rng.shuffle(Object.keys(CALC)).slice(0, CONFIG.numCalc);
     var exam = { seed: seed, mc: [], calc: [] };
-    for (var i = 0; i < mcIds.length; i++) exam.mc.push(fromSeed(mcIds[i], rng.randInt(1, 999999999)));
+    var usedStatements = {};
+    for (var i = 0; i < mcIds.length; i++) {
+      var task = null;
+      for (var tries = 0; tries < 100; tries++) {
+        task = fromSeed(mcIds[i], rng.randInt(1, 999999999));
+        var clash = (task.statementIds || []).some(function (id) { return usedStatements[id]; });
+        if (!clash) break;
+      }
+      (task.statementIds || []).forEach(function (id) { usedStatements[id] = true; });
+      exam.mc.push(task);
+    }
     for (var j = 0; j < calcIds.length; j++) exam.calc.push(fromSeed(calcIds[j], rng.randInt(1, 999999999)));
     return exam;
+  }
+
+  // Wählt n verschiedene MC-Typen: erst die Mindestzahl je Kategorie, dann beliebige, am Ende gemischt.
+  function pickMCIds(rng, n) {
+    var chosen = [];
+    var mix = CONFIG.mcMix || {};
+    Object.keys(mix).forEach(function (cat) {
+      var ids = rng.shuffle(Object.keys(MC).filter(function (id) { return MC[id].cat === cat; }));
+      chosen = chosen.concat(ids.slice(0, mix[cat]));
+    });
+    var rest = rng.shuffle(Object.keys(MC).filter(function (id) { return chosen.indexOf(id) < 0; }));
+    chosen = chosen.concat(rest.slice(0, Math.max(0, n - chosen.length)));
+    return rng.shuffle(chosen.slice(0, n));
   }
 
   // Name eines Aufgabentyps (Rechnen oder MC)
@@ -1418,7 +2157,7 @@ var Tasks = (function () {
     return typeId;
   }
 
-  return { CALC: CALC, MC: MC, generate: generate, fromSeed: fromSeed, makeExam: makeExam, titleOf: titleOf, factorText: factorText };
+  return { CALC: CALC, MC: MC, generate: generate, fromSeed: fromSeed, makeExam: makeExam, titleOf: titleOf, factorText: factorText, pickMCIds: pickMCIds };
 })();
 
 if (typeof module !== 'undefined') module.exports = Tasks;

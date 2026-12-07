@@ -9,6 +9,11 @@ var Phys = (function () {
   var EPS0 = 8.854e-12;              // elektrische Feldkonstante ε₀ [As/(Vm)]
   var K = 1 / (4 * Math.PI * EPS0);  // 1/(4πε₀) = 8,988·10⁹ [Vm/As]
   var E_CHARGE = 1.602e-19;          // Elementarladung e [As]
+  var N_A = 6.022e23;                // Avogadro-Konstante [1/mol]
+  var G_GRAV = 6.674e-11;            // Gravitationskonstante [Nm²/kg²]
+  var G_EARTH = 9.81;                // Fallbeschleunigung g [m/s²]
+  var M_E = 9.109e-31;               // Elektronenmasse [kg]
+  var M_P = 1.673e-27;               // Protonenmasse [kg]
 
   // ε = ε₀·ε_r  [As/(Vm)]
   function eps(epsR) {
@@ -163,8 +168,27 @@ var Phys = (function () {
     return Q * Q / (2 * eps(epsR) * A);
   }
 
+  // ---------- Ladungsbilanz und Gravitation (Blatt 1) ----------
+
+  // Ladung aller Elektronen in einer Stoffmenge:
+  // n = m/M [mol],  N = n·N_A,  N_e = Z·N,  Q = N_e·e   [As]
+  // m: Masse [kg], M: molare Masse [kg/mol], Z: Ordnungszahl (Elektronen je Atom)
+  function electronCharge(m, M, Z) {
+    var n = m / M;
+    var N = n * N_A;
+    var Ne = Z * N;
+    return { n: n, N: N, Ne: Ne, Q: Ne * E_CHARGE };
+  }
+
+  // Gravitationsgesetz: F = G·m₁·m₂ / r²   [N]
+  function gravityForce(m1, m2, r) {
+    return G_GRAV * m1 * m2 / (r * r);
+  }
+
   return {
     EPS0: EPS0, K: K, E_CHARGE: E_CHARGE, eps: eps,
+    N_A: N_A, G_GRAV: G_GRAV, G_EARTH: G_EARTH, M_E: M_E, M_P: M_P,
+    electronCharge: electronCharge, gravityForce: gravityForce,
     coulombForce: coulombForce, pointField: pointField, pointFieldVec: pointFieldVec,
     superposition: superposition,
     sphereCharge: sphereCharge, sphereFieldInside: sphereFieldInside,
