@@ -822,6 +822,302 @@ var Fig = (function () {
     return svg(500, y + a + 40, body);
   }
 
+  // =====================================================================
+  //  Abbildungen für die Aufgabentypen aus den Altklausuren (Umkehraufgaben, Richtungen, Feldbilder)
+  // =====================================================================
+
+  // Beschriftung "n·a" für ein Vielfaches von a: 1 -> "a", −2 -> "−2a", 0 -> "0"
+  function aText(n, unit) {
+    unit = unit || 'a';
+    if (n === 0) return '0';
+    if (n === 1) return unit;
+    if (n === -1) return '−' + unit;
+    return num(n) + unit;
+  }
+
+  // Ladungen auf einer Geraden, mehrere Zeilen untereinander (z. B. "gegeben" und "Ersatz").
+  // rows: [{ title, items: [{ x (in Einheiten von a), Q (Vorzeichen, 0 = unbekannt), label }], dims: [{ from, to, label }] }]
+  function lineRows(rows) {
+    var s = 110, x0 = 70, rowH = 110;
+    var xmax = 0;
+    rows.forEach(function (r) { r.items.forEach(function (it) { xmax = Math.max(xmax, it.x); }); });
+    var body = '';
+    rows.forEach(function (r, i) {
+      var y = 60 + i * rowH;
+      if (r.title) body += text(10, y - 42, r.title, 'start', 'muted');
+      body += arrow(x0 - 40, y, x0 + xmax * s + 60, y, 'axis') + text(x0 + xmax * s + 64, y + 4, 'x', 'start', 'muted');
+      r.items.forEach(function (it) {
+        var X = x0 + it.x * s;
+        if (it.point) body += point(X, y, it.label, -4, -12);
+        else if (it.Q === 0) body += circle(X, y, 11, 'hollow') + text(X, y - 18, it.label, 'middle');
+        else body += charge(X, y, it.Q, it.label, 0, -20);
+      });
+      (r.dims || []).forEach(function (d) {
+        body += dim(x0 + d.from * s, y + 30, x0 + d.to * s, y + 30, d.label, -12);
+      });
+    });
+    return svg(x0 + xmax * s + 100, 60 + rows.length * rowH - 40, body);
+  }
+
+  // Endliche Linienladung auf der y-Achse von −L bis L, Aufpunkt P und Punktladung Q auf der x-Achse.
+  // o: { L, xP, xQ (in Einheiten von a), lambdaLabel, qSign, qLabel }
+  function lineSegmentPoint(o) {
+    var s = 60, ox = 60;
+    var ymaxU = Math.max(o.L, 1) + 0.6;
+    var oy = 24 + ymaxU * s;
+    function X(u) { return ox + u * s; }
+    function Y(u) { return oy - u * s; }
+    var body = '';
+    body += arrow(X(-0.6), Y(0), X(o.xQ + 1), Y(0), 'axis') + text(X(o.xQ + 1) + 4, Y(0) + 4, 'x', 'start', 'muted');
+    body += arrow(X(0), Y(-ymaxU), X(0), Y(ymaxU), 'axis') + text(X(0) + 6, Y(ymaxU) + 4, 'y', 'start', 'muted');
+    body += '<line x1="' + X(0) + '" y1="' + Y(o.L).toFixed(1) + '" x2="' + X(0) + '" y2="' + Y(-o.L).toFixed(1) + '" class="' + (o.lambdaSign < 0 ? 'arcneg' : 'arcpos') + '"/>';
+    body += text(X(0) - 10, Y(o.L * 0.55), o.lambdaLabel, 'end');
+    body += line(X(-0.12), Y(o.L), X(0.12), Y(o.L)) + text(X(-0.2), Y(o.L) + 4, aText(o.L), 'end', 'tick');
+    body += line(X(-0.12), Y(-o.L), X(0.12), Y(-o.L)) + text(X(-0.2), Y(-o.L) + 4, aText(-o.L), 'end', 'tick');
+    body += point(X(o.xP), Y(0), 'P', -4, -10) + text(X(o.xP), Y(0) + 20, '(' + aText(o.xP) + ', 0)', 'middle', 'tick');
+    body += charge(X(o.xQ), Y(0), o.qSign, o.qLabel, 0, -20) + text(X(o.xQ), Y(0) + 28, '(' + aText(o.xQ) + ', 0)', 'middle', 'tick');
+    return svg(X(o.xQ + 1) + 30, oy + ymaxU * s + 12, body);
+  }
+
+  // Senkrechter Plattenkondensator mit Flüssigkeit, aber Platten oben und unten (Quader, Schichtung in Reihe)
+  function fuellstandLiegend(hFrac, labels) {
+    var H = 130, hpx = H * hFrac;
+    return plateCap({
+      layers: [{ h: H - hpx, diel: false, label: 'Luft' }, { h: hpx, diel: true, label: labels.eps }],
+      leftTop: '+', leftBottom: '−',
+      topLabel: labels.top,
+      dims: [{ from: 0, to: H, label: labels.H, offset: 50 }, { from: H - hpx, to: H, label: labels.h }]
+    });
+  }
+
+  // Metalldraht im Querschnitt (Linienladung aus Elektronendichte) oder Kette von Ionen auf einer Länge l
+  function drahtFig(kind, labels) {
+    var body = '';
+    if (kind === 'draht') {
+      body += '<ellipse cx="80" cy="70" rx="16" ry="40" class="metal"/>';
+      body += line(80, 30, 300, 30) + line(80, 110, 300, 110);
+      body += '<path class="ln" d="M300,30 A16,40 0 0 1 300,110"/>';
+      body += '<path class="dash" d="M300,30 A16,40 0 0 0 300,110"/>';
+      body += dim(80, 70, 80, 30, labels.r, -16, 'start');
+      body += text(190, 75, labels.n, 'middle');
+      body += text(190, 140, labels.note, 'middle', 'muted');
+      return svg(380, 152, body);
+    }
+    for (var i = 0; i < 9; i++) body += charge(50 + i * 34, 60, labels.sign, '', 0, 0);
+    body += dim(50, 96, 50 + 8 * 34, 96, labels.l, -12);
+    body += text(190, 24, labels.n, 'middle');
+    return svg(380, 130, body);
+  }
+
+  // Raster in Einheiten von a mit Ladungen, Strecken und Punkten. Liefert { body, w, h } ab (ox, oy).
+  // o: { xmin, xmax, ymin, ymax, s (px je a), charges: [{ x, y, Q, label }], segments: [{ x1, y1, x2, y2, sign, label }],
+  //      points: [{ x, y, label }], ticks (bool), unit }
+  function gridBody(o, ox, oy) {
+    var s = o.s || 46;
+    function X(u) { return ox + 20 + (u - o.xmin) * s; }
+    function Y(u) { return oy + 20 + (o.ymax - u) * s; }
+    var body = '';
+    for (var gx = o.xmin; gx <= o.xmax; gx++) body += line(X(gx), Y(o.ymin), X(gx), Y(o.ymax), 'grid');
+    for (var gy = o.ymin; gy <= o.ymax; gy++) body += line(X(o.xmin), Y(gy), X(o.xmax), Y(gy), 'grid');
+    body += arrow(X(o.xmin), Y(0), X(o.xmax) + 14, Y(0), 'axis') + text(X(o.xmax) + 14, Y(0) + 16, 'x', 'start', 'muted');
+    body += arrow(X(0), Y(o.ymin), X(0), Y(o.ymax) - 14, 'axis') + text(X(0) + 6, Y(o.ymax) - 10, 'y', 'start', 'muted');
+    if (o.ticks) {
+      for (var tx = o.xmin; tx <= o.xmax; tx++) if (tx !== 0) body += text(X(tx), Y(0) + 15, aText(tx, o.unit), 'middle', 'tick');
+      for (var ty = o.ymin; ty <= o.ymax; ty++) if (ty !== 0) body += text(X(0) - 5, Y(ty) + 4, aText(ty, o.unit), 'end', 'tick');
+    }
+    (o.segments || []).forEach(function (g) {
+      body += '<line x1="' + X(g.x1).toFixed(1) + '" y1="' + Y(g.y1).toFixed(1) + '" x2="' + X(g.x2).toFixed(1) + '" y2="' + Y(g.y2).toFixed(1) +
+        '" class="' + (g.sign < 0 ? 'arcneg' : 'arcpos') + '"/>';
+      if (g.label) {
+        // Beschriftung seitlich der Strecke (senkrecht versetzt), Seite je Segment wählbar
+        var len = Math.hypot(X(g.x2) - X(g.x1), Y(g.y2) - Y(g.y1)) || 1;
+        var nx = (Y(g.y1) - Y(g.y2)) / len, ny = (X(g.x2) - X(g.x1)) / len;
+        var side = g.side || 1;
+        body += text((X(g.x1) + X(g.x2)) / 2 + side * nx * 16, (Y(g.y1) + Y(g.y2)) / 2 + side * ny * 16 + 4, g.label, 'middle');
+      }
+      body += circle(X(g.x1), Y(g.y1), 3, 'dot') + circle(X(g.x2), Y(g.y2), 3, 'dot');
+    });
+    (o.points || []).forEach(function (p) { body += point(X(p.x), Y(p.y), p.label); });
+    (o.charges || []).forEach(function (c) {
+      body += charge(X(c.x), Y(c.y), c.Q, c.label, 0, c.y >= o.ymax - 0.01 ? 26 : -16);
+    });
+    return { body: body, w: (o.xmax - o.xmin) * s + 50, h: (o.ymax - o.ymin) * s + 44 };
+  }
+
+  function gridFig(o) {
+    var g = gridBody(o, 0, 0);
+    return svg(g.w + 20, g.h, g.body);
+  }
+
+  // Vier kleine Anordnungen A–D nebeneinander (Rangfolge der Kraft auf q im Ursprung)
+  function rankPanels(panels) {
+    var body = '', x = 0, h = 0;
+    panels.forEach(function (p, i) {
+      var g = gridBody({ xmin: -2, xmax: 2, ymin: -2, ymax: 2, s: 30, charges: p.charges }, x, 20);
+      body += text(x + g.w / 2, 14, String.fromCharCode(65 + i), 'middle');
+      body += g.body;
+      x += g.w + 14;
+      h = Math.max(h, g.h + 20);
+    });
+    return svg(x, h + 16, body);
+  }
+
+  // Viertelkreisbögen um den Mittelpunkt M. arcs: [{ q (Quadrant 0..3), sign }]
+  function arcsFig(arcs, rLabel) {
+    var cx = 150, cy = 130, R = 90;
+    var body = arrow(cx - 120, cy, cx + 125, cy, 'axis') + text(cx + 128, cy + 4, 'x', 'start', 'muted');
+    body += arrow(cx, cy + 115, cx, cy - 120, 'axis') + text(cx + 6, cy - 112, 'y', 'start', 'muted');
+    body += '<circle cx="' + cx + '" cy="' + cy + '" r="' + R + '" class="ghost"/>';
+    arcs.forEach(function (a) {
+      var t0 = a.q * Math.PI / 2, t1 = t0 + Math.PI / 2;
+      var x0 = cx + R * Math.cos(t0), y0 = cy - R * Math.sin(t0);
+      var x1 = cx + R * Math.cos(t1), y1 = cy - R * Math.sin(t1);
+      body += '<path class="' + (a.sign < 0 ? 'arcneg' : 'arcpos') + '" d="M' + x0.toFixed(1) + ',' + y0.toFixed(1) +
+        ' A' + R + ',' + R + ' 0 0 0 ' + x1.toFixed(1) + ',' + y1.toFixed(1) + '"/>';
+      var tm = t0 + Math.PI / 4;
+      body += text(cx + (R + 22) * Math.cos(tm), cy - (R + 22) * Math.sin(tm) + 5, a.sign < 0 ? '−λ' : '+λ', 'middle');
+    });
+    body += point(cx, cy, 'M', -8, 18);
+    body += dim(cx, cy, cx + R * Math.cos(-Math.PI / 8 * 3), cy + R * Math.sin(Math.PI / 8 * 3), rLabel, 12);
+    return svg(310, 265, body);
+  }
+
+  // Feldlinienbild zweier Punktladungen, bei (−1, 0) und (1, 0) (Modelleinheiten).
+  // Die Linien werden nur für die Darstellung numerisch verfolgt (Schritte entlang E).
+  // q1, q2: Ladungen als kleine ganze Zahlen mit Vorzeichen. points: [{ x, y, label }]
+  // Die Zahl der Linien ist proportional zu |Q| (4 Linien je Einheit). Vorzeichen werden nicht gezeigt.
+  function fieldLines(q1, q2, points) {
+    var Qs = [{ x: -1, y: 0, q: q1 }, { x: 1, y: 0, q: q2 }];
+    var s = 70, W = 3.1, H = 2.1;
+    function X(u) { return 20 + (u + W) * s; }
+    function Y(v) { return 20 + (H - v) * s; }
+    function E(x, y) {
+      var ex = 0, ey = 0;
+      for (var i = 0; i < 2; i++) {
+        var dx = x - Qs[i].x, dy = y - Qs[i].y;
+        var r3 = Math.pow(dx * dx + dy * dy, 1.5);
+        ex += Qs[i].q * dx / r3;
+        ey += Qs[i].q * dy / r3;
+      }
+      return { x: ex, y: ey };
+    }
+    // Quellen der Linien: gleiche Vorzeichen -> beide; verschiedene -> nur die betragsgrößere Ladung
+    var sources = [];
+    if (q1 * q2 > 0) sources = [0, 1];
+    else sources = [Math.abs(q1) >= Math.abs(q2) ? 0 : 1];
+    var body = '';
+    sources.forEach(function (si) {
+      var c = Qs[si];
+      var dir = c.q > 0 ? 1 : -1;               // positive Ladung: entlang E, negative: gegen E
+      var n = 4 * Math.abs(c.q);
+      for (var k = 0; k < n; k++) {
+        var ang = 2 * Math.PI * (k + 0.5) / n;
+        var x = c.x + 0.12 * Math.cos(ang), y = c.y + 0.12 * Math.sin(ang);
+        var pts = [[x, y]];
+        var mid = null;
+        for (var step = 0; step < 900; step++) {
+          var e1 = E(x, y), m1 = Math.hypot(e1.x, e1.y);
+          if (m1 < 1e-3) break;
+          var hx = x + dir * 0.01 * e1.x / m1, hy = y + dir * 0.01 * e1.y / m1;   // Halbschritt (RK2)
+          var e2 = E(hx, hy), m2 = Math.hypot(e2.x, e2.y);
+          if (m2 < 1e-3) break;
+          x += dir * 0.02 * e2.x / m2;
+          y += dir * 0.02 * e2.y / m2;
+          pts.push([x, y]);
+          if (step === 30) mid = { x: x, y: y, ex: e2.x / m2, ey: e2.y / m2 };
+          var other = Qs[1 - si];
+          if (Math.hypot(x - other.x, y - other.y) < 0.12) break;
+          if (Math.abs(x) > W || Math.abs(y) > H) break;
+        }
+        body += '<polyline class="fieldline" fill="none" points="' + pts.map(function (p) { return X(p[0]).toFixed(1) + ',' + Y(p[1]).toFixed(1); }).join(' ') + '"/>';
+        if (mid) {
+          // Pfeilspitze zeigt in Richtung von E (nicht in Laufrichtung der Verfolgung)
+          body += head(X(mid.x - 0.05 * mid.ex), Y(mid.y - 0.05 * mid.ey), X(mid.x), Y(mid.y), 7);
+        }
+      }
+    });
+    Qs.forEach(function (c, i) {
+      body += circle(X(c.x), Y(c.y), 11, 'cavity') + text(X(c.x), Y(c.y) - 18, 'Q_' + (i + 1), 'middle');
+    });
+    (points || []).forEach(function (p) { body += point(X(p.x), Y(p.y), p.label); });
+    return svg(2 * W * s + 40, 2 * H * s + 40, body);
+  }
+
+  // Plattenkondensator mit 2 oder 3 Dielektrika (Platten oben und unten, Feld senkrecht).
+  // layout: 'reihe2' | 'parallel2' | 'oben_voll' | 'unten_voll' | 'links_voll' | 'rechts_voll'
+  function regionsCap(layout) {
+    var x0 = 70, wd = 240, top = 30, plate = 7, gap = 120;
+    var y0 = top + plate, y1 = y0 + gap, xm = x0 + wd / 2, ym = y0 + gap / 2;
+    // Bereiche als [x, y, Breite, Höhe]
+    var R = {
+      reihe2: [[x0, y0, wd, gap / 2], [x0, ym, wd, gap / 2]],
+      parallel2: [[x0, y0, wd / 2, gap], [xm, y0, wd / 2, gap]],
+      oben_voll: [[x0, y0, wd, gap / 2], [x0, ym, wd / 2, gap / 2], [xm, ym, wd / 2, gap / 2]],
+      unten_voll: [[x0, y0, wd / 2, gap / 2], [xm, y0, wd / 2, gap / 2], [x0, ym, wd, gap / 2]],
+      links_voll: [[x0, y0, wd / 2, gap], [xm, y0, wd / 2, gap / 2], [xm, ym, wd / 2, gap / 2]],
+      rechts_voll: [[x0, y0, wd / 2, gap / 2], [x0, ym, wd / 2, gap / 2], [xm, y0, wd / 2, gap]]
+    }[layout];
+    var shades = [0.25, 0.6, 1];
+    var body = '';
+    R.forEach(function (r, i) {
+      body += '<rect x="' + r[0] + '" y="' + r[1] + '" width="' + r[2] + '" height="' + r[3] + '" class="diel" fill-opacity="' + shades[i] + '"/>';
+      body += '<rect x="' + r[0] + '" y="' + r[1] + '" width="' + r[2] + '" height="' + r[3] + '" class="thin"/>';
+      body += text(r[0] + r[2] / 2, r[1] + r[3] / 2 + 5, 'ε_' + (i + 1), 'middle');
+    });
+    body += rect(x0, top, wd, plate, 'plate') + rect(x0, y1, wd, plate, 'plate');
+    body += text(x0 - 10, top + 7, '+', 'end') + text(x0 - 10, y1 + 7, '−', 'end');
+    body += text(x0 + wd / 2, top - 10, 'Feld von oben nach unten', 'middle', 'muted');
+    return svg(x0 + wd + 40, y1 + plate + 16, body);
+  }
+
+  // Kleines Ersatzschaltbild aus einem Baum: Zahl n = Kondensator C_n, { s: [...] } = Reihe, { p: [...] } = parallel
+  function circuitTree(tree) {
+    function lay(t) {
+      if (typeof t === 'number') {
+        return {
+          w: 46, h: 54, draw: function (x, y) {
+            return line(x, y, x + 19, y) + line(x + 19, y - 11, x + 19, y + 11, 'thick') +
+              line(x + 27, y - 11, x + 27, y + 11, 'thick') + line(x + 27, y, x + 46, y) + text(x + 23, y - 16, 'C_' + t, 'middle');
+          }
+        };
+      }
+      var kids = (t.s || t.p).map(lay);
+      if (t.s) {
+        return {
+          w: kids.reduce(function (a, k) { return a + k.w; }, 0),
+          h: Math.max.apply(null, kids.map(function (k) { return k.h; })),
+          draw: function (x, y) {
+            var out = '';
+            kids.forEach(function (k) { out += k.draw(x, y); x += k.w; });
+            return out;
+          }
+        };
+      }
+      var inner = Math.max.apply(null, kids.map(function (k) { return k.w; }));
+      var h = kids.reduce(function (a, k) { return a + k.h; }, 0);
+      return {
+        w: inner + 24, h: h, draw: function (x, y) {
+          var out = line(x, y, x + 12, y) + line(x + inner + 12, y, x + inner + 24, y);
+          var yy = y - h / 2, mids = [];
+          kids.forEach(function (k) {
+            var my = yy + k.h / 2 + 6;          // +6: Platz für die Beschriftung über dem Kondensator
+            var kx = x + 12 + (inner - k.w) / 2;
+            out += line(x + 12, my, kx, my) + k.draw(kx, my) + line(kx + k.w, my, x + inner + 12, my);
+            mids.push(my);
+            yy += k.h;
+          });
+          out += line(x + 12, mids[0], x + 12, mids[mids.length - 1]) + line(x + inner + 12, mids[0], x + inner + 12, mids[mids.length - 1]);
+          return out;
+        }
+      };
+    }
+    var L = lay(tree);
+    var y = L.h / 2 + 2;
+    var body = circle(6, y, 3.5, 'hollow') + line(9.5, y, 16, y) + L.draw(16, y) +
+      line(16 + L.w, y, 22.5 + L.w, y) + circle(26 + L.w, y, 3.5, 'hollow');
+    return svg(L.w + 34, L.h + 8, body);
+  }
+
   return {
     capChange: capChange, chargesChange: chargesChange, pointChange: pointChange, lineChange: lineChange,
     layers: layers, interfaceFig: interfaceFig, faradayFig: faradayFig, influenzFig: influenzFig,
@@ -835,6 +1131,9 @@ var Fig = (function () {
     potentialArbeit: potentialArbeit, linienSpannung: linienSpannung, schichtReihe: schichtReihe,
     schichtParallel: schichtParallel, kugelkondensator: kugelkondensator,
     zylinderkondensator: zylinderkondensator, dielektrikum: dielektrikum, anordnung: anordnung,
+    lineRows: lineRows, lineSegmentPoint: lineSegmentPoint, fuellstandLiegend: fuellstandLiegend, drahtFig: drahtFig,
+    gridFig: gridFig, rankPanels: rankPanels, arcsFig: arcsFig, fieldLines: fieldLines, regionsCap: regionsCap,
+    circuitTree: circuitTree, aText: aText,
     qText: qText, val: val
   };
 })();

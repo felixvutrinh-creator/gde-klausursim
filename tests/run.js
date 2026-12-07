@@ -138,6 +138,42 @@ near('Flussdichte Würfelfläche', val(t, 'Psi1'), 2e-9);
 t = build('flussdichte', { variant: 'kugel', Q: 10e-9, r: 0.05, epsR: 2 });
 near('Flussdichte D (Kugel)', val(t, 'D'), 3.1831e-7);
 near('Flussdichte E (Kugel)', val(t, 'E'), 17975);
+
+// --- Altklausur-Typen: Umkehraufgaben und Linienladungen (Werte von Hand gerechnet) ---
+// Klausur 2012 A3 mit Q = 1 nAs, a = 3 cm: Q1 = 4Q, Q2 = Q3 = Q
+// F = kQ²(4/(2a)² + 1/a²) = 2kQ²/a² = 1,9973·10⁻⁵ N; Q_x = Q1/4 + Q2 = 2Q
+t = build('ersatzladung', { Q1: 4e-9, Q2: 1e-9, Q3: 1e-9, a: 0.03 });
+near('Ersatzladung F_3x', val(t, 'F'), 1.9973e-5);
+near('Ersatzladung Q_x', val(t, 'Qx'), 2e-9);
+// φ(P) = 0: P zwischen, a = 2 cm, b = 4 cm, Q2 = +4 nAs: Q1 = −4·2/4 = −2 nAs;
+// E_x = k(−2 nAs)/(2 cm)² + (−k·4 nAs/(4 cm)²) = −44940 − 22470 = −67410 V/m
+t = build('potential_null', { config: 'zwischen', a: 0.02, b: 0.04, Q2: 4e-9 });
+near('φ=0 Q1', val(t, 'Q1'), -2e-9);
+near('φ=0 E_x(P)', val(t, 'Ex'), -67410);
+// Klausur 2012 A4: a = 3 cm, Linie −a..a, Q bei 3a: E_λ = λ/(2√2 π ε₀ a) = 847,4 V/m (λ = 2 nAs/m);
+// λ* = Q·a·√2a/(2a·(2a)²) mit Q = 1 nAs: 5,8925·10⁻⁹ As/m
+t = build('linie_endlich', { a: 0.03, m: 1, k: 3, lambda: 2e-9, Q: 1e-9 });
+near('Endliche Linie E_λ', val(t, 'Elam'), 847.4);
+near('Endliche Linie λ*', val(t, 'lam'), 5.8925e-9);
+// Füllstand stehend: b = 10 cm, H = 20 cm, d = 5 mm, ε_r = 4, h = 5 cm -> C = 61,98 pF gemessen -> h = 5,000 cm
+t = build('fuellstand_invers', { variant: 'stehend', b: 0.1, H: 0.2, d: 0.005, h: 0.05, epsR: 4 });
+near('Füllstand stehend C_leer', val(t, 'C0'), 35.416e-12);
+near('Füllstand stehend h', val(t, 'h'), 0.05);
+// Füllstand liegend: A = 50 cm², H = 4 cm, h = 1 cm, ε_r = 4: C = 1,362 pF -> h = 1 cm
+t = build('fuellstand_invers', { variant: 'liegend', A: 50e-4, H: 0.04, h: 0.01, epsR: 4 });
+near('Füllstand liegend h', val(t, 'h'), 0.01);
+// Kupferdraht r = 1 mm, n = 8,45·10²² cm⁻³: λ = n e π r² = 4,2527·10⁴ As/m (= 425,3 As/cm)
+t = build('linienladung_dichte', { variant: 'draht', metall: { name: 'Kupfer', n: 8.45e22 }, r: 1e-3, l: 0.1 });
+near('Draht |λ|', val(t, 'lam'), 4.2527e4);
+near('Draht |Q| (10 cm)', val(t, 'Q'), 4252.7);
+// Portfoliotest WS 24/25: 2·10¹⁶ H₃⁺ auf 14,4 cm: Q = 3,204·10⁻³ As, λ = 0,02225 As/m
+t = build('linienladung_dichte', { variant: 'ionen', ion: { name: 'H₃⁺', z: 1, atoms: 3 }, N: 2e16, l: 0.144 });
+near('Ionen Q', val(t, 'Q'), 3.204e-3);
+near('Ionen λ', val(t, 'lam'), 0.02225);
+// Segmente (0,0)->(2a,a)->(2a,3a), a = 5 cm, λ1 = 10 nAs/m, λ2 = −4 nAs/m: L1 = √5·5 cm = 11,18 cm, Q = 1,1180 − 0,4 = 0,7180 nAs
+t = build('liniensegment', { P0: { x: 0, y: 0 }, d1: { x: 2, y: 1 }, d2: { x: 0, y: 2 }, a: 0.05, l1: 10e-9, l2: -4e-9 });
+near('Segment L1', val(t, 'L1'), 0.111803);
+near('Segment Q_ges', val(t, 'Q'), 0.71803e-9);
 t = build('flussdichte', { variant: 'platte', Qp: 0.5e-6, A: 0.01, epsR: 1, dUnit: 'µAs/cm²' });
 near('Flussdichte D (Platte) in As/m²', val(t, 'D'), 5e-5);
 
@@ -359,6 +395,124 @@ var e2 = JSON.stringify(Tasks.makeExam(12345));
 ok('gleicher Seed ergibt gleiche Klausur', e1 === e2);
 
 // ---------------------------------------------------------------------
+// ---------------------------------------------------------------------
+// MC mit Abbildung (Altklausur-Typen): richtige Antwort unabhängig nachrechnen
+console.log('\nMC mit Abbildung (unabhängige Probe)');
+var ARROWS = '→↗↑↖←↙↓↘';
+function plain(h) { return h.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>'); }
+// Richtung eines Vektors als Pfeil, oder '0' bei (fast) null, oder '?' wenn keine der 8 Richtungen
+function arrowOf(vx, vy) {
+  var m = Math.hypot(vx, vy);
+  if (m < 1e-9) return '0';
+  var deg = Math.atan2(vy, vx) * 180 / Math.PI;
+  var k = Math.round(deg / 45);
+  if (Math.abs(deg - 45 * k) > 0.01) return '?';
+  return ARROWS[((k % 8) + 8) % 8];
+}
+var altProblems = 0;
+function altBad(id, seed, msg) {
+  altProblems++;
+  if (altProblems <= 10) console.log('  FEHLER  ' + id + ' (Seed ' + seed + '): ' + msg);
+}
+for (var as = 1; as <= 300; as++) {
+  // Richtung der Kraft: Coulomb mit echten Konstanten, Ladung q im Ursprung, a = 1 cm
+  var tk = Tasks.fromSeed('richtung_kraft', as);
+  var Fk = { x: 0, y: 0 };
+  tk.data.others.forEach(function (o) {
+    var Ev = Phys.pointFieldVec(o.n * 1e-9, o.x * 0.01, o.y * 0.01, 0, 0);
+    Fk.x += tk.data.q * 1e-9 * Ev.x;
+    Fk.y += tk.data.q * 1e-9 * Ev.y;
+  });
+  if (plain(tk.options[tk.correctIndex])[0] !== arrowOf(Fk.x, Fk.y)) altBad('richtung_kraft', as, 'erwartet ' + arrowOf(Fk.x, Fk.y));
+
+  // Kreisbögen: Feld im Mittelpunkt durch Summe über 4000 kleine Punktladungen pro Bogen
+  var tb = Tasks.fromSeed('richtung_bogen', as);
+  var Eb = { x: 0, y: 0 }, R = 0.1, nEl = 4000;
+  tb.data.arcs.forEach(function (a) {
+    for (var e = 0; e < nEl; e++) {
+      var th = (a.q + (e + 0.5) / nEl) * Math.PI / 2;
+      var dq = a.sign * 1e-9 * R * (Math.PI / 2) / nEl;
+      var Ev = Phys.pointFieldVec(dq, R * Math.cos(th), R * Math.sin(th), 0, 0);
+      Eb.x += Ev.x;
+      Eb.y += Ev.y;
+    }
+  });
+  var scale = 1e-9 * Phys.K / R;
+  var arB = Math.hypot(Eb.x, Eb.y) < 1e-6 * scale ? '0' : arrowOf(Math.round(Eb.x / scale * 1e4) / 1e4, Math.round(Eb.y / scale * 1e4) / 1e4);
+  var gotB = plain(tb.options[tb.correctIndex]);
+  if ((arB === '0') !== (gotB.indexOf('E = 0') === 0) || (arB !== '0' && gotB[0] !== arB)) altBad('richtung_bogen', as, 'erwartet ' + arB + ', gewählt ' + gotB);
+
+  // Tabelle: Werte direkt aus C = εA/d berechnen
+  var tt = Tasks.fromSeed('trend_tabelle', as);
+  var ch = tt.data.change;
+  var st = function (A, d, er) {
+    var C = Phys.EPS0 * er * A / d;
+    var U = tt.data.fixed === 'U' ? 100 : 1e-8 / C;
+    var Q = C * U;
+    return { C: C, Q: Q, U: U, E: U / d, D: Q / A, W: Q * U / 2 };
+  };
+  var b0 = st(1, 1, ch === 'diel_aus' ? 3 : 1);
+  var a0 = st(ch === 'A_gross' ? 2 : 1, ch === 'd_gross' ? 2 : (ch === 'd_klein' ? 0.5 : 1), ch === 'diel_ein' ? 3 : 1);
+  var expT = ['C', 'Q', 'U', 'E', 'D', 'W'].map(function (x) {
+    var r = a0[x] / b0[x];
+    return x + ' ' + (Math.abs(r - 1) < 1e-9 ? '=' : (r > 1 ? '↑' : '↓'));
+  }).join('');
+  if (plain(tt.options[tt.correctIndex]) !== expT) altBad('trend_tabelle', as, plain(tt.options[tt.correctIndex]) + ' statt ' + expT);
+
+  // Feldbild
+  var tf = Tasks.fromSeed('feldbild', as);
+  var gotF = plain(tf.options[tf.correctIndex]);
+  if (tf.data.variant === 'ladung') {
+    var expF = 'Q1 ' + (tf.data.q1 > 0 ? '>' : '<') + ' 0, Q2 ' + (tf.data.q2 > 0 ? '>' : '<') + ' 0, |Q1| ' +
+      (Math.abs(tf.data.q1) > Math.abs(tf.data.q2) ? '>' : (Math.abs(tf.data.q1) < Math.abs(tf.data.q2) ? '<' : '=')) + ' |Q2|';
+    if (gotF !== expF) altBad('feldbild', as, gotF + ' statt ' + expF);
+  } else {
+    var Ef = function (P) {
+      var x1 = P.x + 1, x2 = P.x - 1;
+      var e1 = tf.data.q1 / Math.pow(x1 * x1 + P.y * P.y, 1.5), e2 = tf.data.q2 / Math.pow(x2 * x2 + P.y * P.y, 1.5);
+      return Math.hypot(e1 * x1 + e2 * x2, (e1 + e2) * P.y);
+    };
+    var expE = Ef(tf.data.A) > Ef(tf.data.B) ? '|EA| > |EB|' : '|EA| < |EB|';
+    if (gotF !== expE) altBad('feldbild', as, gotF + ' statt ' + expE);
+  }
+
+  // Rangfolge: Beträge mit echten Konstanten
+  var tr = Tasks.fromSeed('rangfolge', as);
+  var mags = tr.data.panels.map(function (cs) {
+    var F = { x: 0, y: 0 };
+    cs.forEach(function (o) {
+      var Ev = Phys.pointFieldVec(o.n * 1e-9, o.x * 0.01, o.y * 0.01, 0, 0);
+      F.x += Ev.x; F.y += Ev.y;
+    });
+    return Math.hypot(F.x, F.y);
+  });
+  var expR = [0, 1, 2, 3].sort(function (i, j) { return mags[j] - mags[i]; }).map(function (i) { return 'ABCD'[i]; }).join(' > ');
+  if (tr.options[tr.correctIndex] !== expR) altBad('rangfolge', as, tr.options[tr.correctIndex] + ' statt ' + expR);
+
+  // Ersatzschaltbild: erwartete Formel je Anordnung (von Hand festgelegt)
+  var te = Tasks.fromSeed('ersatzschaltbild', as);
+  var EXP_ESB = {
+    reihe2: 'stetig an der Grenzfläche: D', parallel2: 'stetig an der Grenzfläche: E',
+    oben_voll: 'C1 in Reihe mit (C2 ∥ C3)', unten_voll: '(C1 ∥ C2) in Reihe mit C3',
+    links_voll: 'C1 ∥ (C2 in Reihe mit C3)', rechts_voll: '(C1 in Reihe mit C2) ∥ C3'
+  };
+  var gotE = te.options[te.correctIndex];
+  var circ = gotE.match(/<svg[\s\S]*<\/svg>/)[0];
+  var txt = plain(gotE.replace(/<svg[\s\S]*<\/svg>/, '')).trim();
+  var layoutE = te.data.layout;
+  if (layoutE === 'reihe2' || layoutE === 'parallel2') {
+    // Reihe: beide Kondensatoren auf derselben Höhe; parallel: übereinander
+    var ys = (circ.match(/<line x1="[\d.]+" y1="([\d.]+)" x2="[\d.]+" y2="[\d.]+" class="thick"/g) || []).map(function (l) { return l.match(/y1="([\d.]+)"/)[1]; });
+    var oneRow = new Set(ys).size === 1;
+    if (txt !== EXP_ESB[layoutE] || oneRow !== (layoutE === 'reihe2')) altBad('ersatzschaltbild', as, layoutE + ': ' + txt);
+  } else {
+    var title = plain(te.explanation).match(/Hier: (.*)\.$/)[1];
+    if (title !== EXP_ESB[layoutE]) altBad('ersatzschaltbild', as, layoutE + ': ' + title);
+  }
+}
+ok('MC mit Abbildung: 6 Typen × 300 unabhängig nachgerechnet', altProblems === 0, altProblems + ' Probleme');
+if (altProblems === 0) console.log('  ok      Richtung Kraft/Bogen, Tabelle, Feldbild, Rangfolge, Ersatzschaltbild je 300× bestätigt');
+
 console.log('\nAussagen-, Einheiten- und Umrechnungsbank (statements.js)');
 var stIds = {};
 var stBad = [];

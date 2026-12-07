@@ -199,6 +199,12 @@ code { font-size: 13px; }
 .fig .box { fill: var(--fig-metal); stroke: currentColor; stroke-width: 1.5; }
 .fig .cavity { fill: var(--card); stroke: currentColor; stroke-width: 1; }
 .fig text.sign.small { font-size: 12px; }
+.fig .arcpos { stroke: var(--fig-pos); stroke-width: 5; fill: none; stroke-linecap: round; }
+.fig .arcneg { stroke: var(--fig-neg); stroke-width: 5; fill: none; stroke-linecap: round; }
+/* Tabellen-Antworten (kleiner/gleich/größer): sechs gleich breite Spalten */
+.trend { display: inline-grid; grid-template-columns: repeat(6, 4.2em); }
+/* Ersatzschaltbild als Antwort */
+.esb .fig { display: inline-block; vertical-align: middle; }
 
 /* ---------- Mathe-Darstellung: Brüche, Wurzeln, Integrale ---------- */
 .frac {

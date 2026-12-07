@@ -7,7 +7,7 @@ var CONFIG = {
   numCalc: 10,          // Anzahl Rechenaufgaben
   relTol: 0.01,         // relative Toleranz bei der Bewertung (0.01 = 1 %)
   // Mindestzahl MC-Fragen je Kategorie in einer Klausur (Rest wird frei gezogen)
-  mcMix: { wahrfalsch: 3, einheit: 2, qualitativ: 2 },
+  mcMix: { wahrfalsch: 3, einheit: 2, qualitativ: 2, bild: 1 },
   diagTol: 0.02,        // Toleranz, mit der typische Fehler erkannt werden (etwas großzügiger)
   storageKey: 'gde-klausursim-stats-v1'  // Schlüssel für die Fehlerstatistik in localStorage
 };

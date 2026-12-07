@@ -13,7 +13,8 @@ var Grade = (function () {
     // Ladung
     'As': 1, 'mAs': 1e-3, 'µAs': 1e-6, 'nAs': 1e-9, 'pAs': 1e-12,
     // Ladungsdichten
-    'As/m': 1, 'µAs/m': 1e-6, 'nAs/m': 1e-9, 'pAs/m': 1e-12,
+    'As/m': 1, 'mAs/m': 1e-3, 'µAs/m': 1e-6, 'nAs/m': 1e-9, 'pAs/m': 1e-12,
+    'As/cm': 1e2, 'mAs/cm': 1e-1,
     'As/m²': 1, 'mAs/m²': 1e-3, 'µAs/m²': 1e-6, 'nAs/m²': 1e-9,
     'As/m³': 1, 'µAs/m³': 1e-6, 'nAs/m³': 1e-9,
     // Feldstärke, Spannung, Potential

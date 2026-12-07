@@ -22,6 +22,7 @@ var Tasks = (function () {
   var fmt = Grade.fmt;
   var UNITS = Grade.UNITS;
   var NB = ' ';   // geschütztes Leerzeichen zwischen Zahl und Einheit
+  var aText = Fig.aText;   // Vielfache von a als Text: 2 -> "2a"
 
   // ---------- kleine Hilfsfunktionen für Texte ----------
 
@@ -1219,6 +1220,375 @@ var Tasks = (function () {
   };
 
   // =====================================================================
+  //  Umkehraufgaben und Linienladungen nach dem Muster der Altklausuren
+  //  (WiSe 2011/12, Portfoliotests WS 21/22 und WS 24/25)
+  // =====================================================================
+
+  // Zahl als reiner Text für Abbildungen: Hochzahlen als Unicode (10²², 10⁻¹⁶) statt <sup>
+  function fmtPlain(v) {
+    var SUP = { '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹', '−': '⁻', '-': '⁻' };
+    return fmt(v).replace(/<sup>(.*?)<\/sup>/g, function (m, e) {
+      return e.split('').map(function (c) { return SUP[c] || c; }).join('');
+    });
+  }
+
+  // Zahl auf n gültige Ziffern runden (für "gemessene" Werte im Aufgabentext)
+  function roundSig(x, n) {
+    return Number(x.toPrecision(n));
+  }
+
+  // ---------- Drei Ladungen auf einer Linie, Ersatzladung Q_x (Klausur 2012, Aufgabe 3) ----------
+  CALC.ersatzladung = {
+    title: 'Drei Ladungen auf einer Linie: Kraft und Ersatzladung',
+    params: function (rng) {
+      return {
+        Q1: rng.sign() * rng.pick([1, 2, 3, 4, 6, 8]) * 1e-9,
+        Q2: rng.sign() * rng.pick([1, 2, 3, 4]) * 1e-9,
+        Q3: rng.sign() * rng.pick([1, 2, 3, 5]) * 1e-9,
+        a: rng.pick([2, 3, 4, 5, 10]) * 1e-2
+      };
+    },
+    build: function (p) {
+      var a = p.a;
+      // Coulomb-Gesetz, x-Komponente: Q1 sitzt 2a links von Q3, Q2 sitzt a links von Q3
+      var F1 = Phys.K * p.Q1 * p.Q3 / (4 * a * a);
+      var F2 = Phys.K * p.Q2 * p.Q3 / (a * a);
+      var F = F1 + F2;
+      // Ersatzladung bei x = a: K·Qx·Q3/a² = F  ⇒  Qx = Q1/4 + Q2
+      var Qx = F * a * a / (Phys.K * p.Q3);
+      if (Math.abs(Qx) < 0.1 * (Math.abs(p.Q1) / 4 + Math.abs(p.Q2))) return null;   // fast null: neu würfeln
+
+      var fF = field('F', 'F<sub>3,x</sub>', F, ['N', 'mN', 'µN']);
+      fF.mistakes.push(mistake(Phys.K * p.Q3 * (p.Q1 + p.Q2) / (a * a), 'formel', 'Q<sub>1</sub> ist 2a von Q<sub>3</sub> entfernt, nicht a.'));
+      fF.mistakes.push(mistake(Phys.K * p.Q3 * (p.Q1 / (2 * a * a) + p.Q2 / (a * a)), 'faktor', '(2a)² = 4a², nicht 2a².'));
+      fF.mistakes.push(mistake(Math.abs(F1) + Math.abs(F2), 'vorzeichen', 'Beträge addiert? Die Kräfte haben Vorzeichen (abstoßend: +x, anziehend: −x).'));
+      var fQ = field('Qx', 'Q<sub>x</sub>', Qx, ['pAs', 'nAs', 'µAs']);
+      fQ.mistakes.push(mistake(p.Q1 + p.Q2, 'formel', 'Einfach Q<sub>1</sub> + Q<sub>2</sub>? Q<sub>1</sub> ist doppelt so weit weg und wirkt nur mit ' + frac('1', '4') + ' (wegen 1/r²).'));
+      fQ.mistakes.push(mistake(p.Q1 / 2 + p.Q2, 'faktor', 'Q<sub>1</sub> wirkt mit ' + frac('a²', '(2a)²') + ' = ' + frac('1', '4') + ', nicht ' + frac('1', '2') + '.'));
+
+      var text = 'Drei Punktladungen liegen im Vakuum auf der x-Achse: Q<sub>1</sub> = ' + showSigned(p.Q1, 'nAs') + ' bei x = 0, Q<sub>2</sub> = ' +
+        showSigned(p.Q2, 'nAs') + ' bei x = a und Q<sub>3</sub> = ' + showSigned(p.Q3, 'nAs') + ' bei x = 2a, mit a = ' + show(a, 'cm') + '. ' +
+        '<span class="nomath">a)</span> Berechnen Sie die x-Komponente F<sub>3,x</sub> der Gesamtkraft auf Q<sub>3</sub> (positiv = in +x-Richtung). ' +
+        '<span class="nomath">b)</span> Q<sub>1</sub> und Q<sub>2</sub> werden durch eine einzige Ladung Q<sub>x</sub> bei x = a ersetzt. Wie groß muss Q<sub>x</sub> sein, damit auf Q<sub>3</sub> dieselbe Kraft (Betrag und Richtung) wirkt?';
+      var steps = [
+        'Coulomb-Gesetz, alle Ladungen auf einer Linie: F<sub>x</sub> = ' + frac('Q<sub>i</sub> Q<sub>3</sub>', '4πε<sub>0</sub> r²') + ' (positiv = Q<sub>3</sub> wird nach +x geschoben)',
+        'von Q<sub>1</sub> (r = 2a = ' + si(2 * a, 'm') + '): F<sub>1</sub> = ' + frac('Q<sub>1</sub> Q<sub>3</sub>', '4πε<sub>0</sub> (2a)²') + ' = ' + si(F1, 'N'),
+        'von Q<sub>2</sub> (r = a = ' + si(a, 'm') + '): F<sub>2</sub> = ' + frac('Q<sub>2</sub> Q<sub>3</sub>', '4πε<sub>0</sub> a²') + ' = ' + si(F2, 'N'),
+        'Superposition: ' + resultLine(fF, 'N'),
+        'Ersatz: ' + frac('Q<sub>x</sub> Q<sub>3</sub>', '4πε<sub>0</sub> a²') + ' = ' + frac('Q<sub>3</sub>', '4πε<sub>0</sub>') + '(' + frac('Q<sub>1</sub>', '4a²') + ' + ' + frac('Q<sub>2</sub>', 'a²') + ') ⇒ Q<sub>x</sub> = ' + frac('Q<sub>1</sub>', '4') + ' + Q<sub>2</sub>',
+        resultLine(fQ, 'As')
+      ];
+      var lab = function (name, Q) { return name + ' = ' + Fig.qText(Q); };
+      var figure = Fig.lineRows([
+        { title: 'gegeben', items: [{ x: 0, Q: p.Q1, label: lab('Q_1', p.Q1) }, { x: 1, Q: p.Q2, label: lab('Q_2', p.Q2) }, { x: 2, Q: p.Q3, label: lab('Q_3', p.Q3) }],
+          dims: [{ from: 0, to: 1, label: 'a' }, { from: 1, to: 2, label: 'a' }] },
+        { title: 'Ersatzanordnung', items: [{ x: 1, Q: 0, label: 'Q_x = ?' }, { x: 2, Q: p.Q3, label: lab('Q_3', p.Q3) }],
+          dims: [{ from: 1, to: 2, label: 'a' }] }
+      ]);
+      return { text: text, fields: [fF, fQ], steps: steps, figure: figure };
+    }
+  };
+
+  // ---------- Ladung so wählen, dass das Potential in P null ist (Portfoliotest WS 24/25) ----------
+  CALC.potential_null = {
+    title: 'Ladung so wählen, dass φ(P) = 0',
+    params: function (rng) {
+      return {
+        config: rng.pick(['zwischen', 'aussen']),
+        a: rng.pick([2, 3, 4, 5, 6]) * 1e-2,
+        b: rng.pick([2, 3, 4, 5, 6]) * 1e-2,
+        Q2: rng.sign() * rng.pick([2, 3, 4, 5, 6, 8, 10]) * 1e-9
+      };
+    },
+    build: function (p) {
+      // Positionen auf der x-Achse: Q1 bei 0
+      var xQ2, xP;
+      if (p.config === 'zwischen') { xP = p.a; xQ2 = p.a + p.b; }
+      else { xQ2 = p.a; xP = p.a + p.b; }
+      var r1 = Math.abs(xP), r2 = Math.abs(xP - xQ2);
+      // Potentiale addieren sich: φ = K(Q1/r1 + Q2/r2) = 0  ⇒  Q1 = −Q2·r1/r2
+      var Q1 = -p.Q2 * r1 / r2;
+      // Feld in P mit diesem Q1 (x-Komponente, Superposition)
+      var E1 = Phys.K * Q1 * Math.sign(xP - 0) / (r1 * r1);
+      var E2 = Phys.K * p.Q2 * Math.sign(xP - xQ2) / (r2 * r2);
+      var Ex = E1 + E2;
+
+      var fQ = field('Q1', 'Q<sub>1</sub>', Q1, ['pAs', 'nAs', 'µAs']);
+      fQ.mistakes.push(mistake(-p.Q2 * r2 / r1, 'formel', 'Abstände vertauscht? Aus ' + frac('Q<sub>1</sub>', 'r<sub>1</sub>') + ' = −' + frac('Q<sub>2</sub>', 'r<sub>2</sub>') + ' folgt Q<sub>1</sub> = −Q<sub>2</sub> · ' + frac('r<sub>1</sub>', 'r<sub>2</sub>') + '.'));
+      fQ.mistakes.push(mistake(-p.Q2 * r1 * r1 / (r2 * r2), 'formel', 'Das wäre die Bedingung E = 0 (mit r²). Für φ = 0 steht r nur einfach im Nenner.'));
+      var fE = field('Ex', 'E<sub>x</sub>(P)', Ex, ['V/m', 'kV/m', 'MV/m']);
+      fE.mistakes.push(mistake(Math.abs(E1) - Math.abs(E2), 'vorzeichen', 'Richtungen beachten: jedes Feld zeigt von der positiven Ladung weg bzw. zur negativen hin.'));
+      fE.mistakes.push(mistake(E1 - E2, 'vorzeichen', 'Richtungen beachten: jedes Feld zeigt von der positiven Ladung weg bzw. zur negativen hin.'));
+
+      var where = p.config === 'zwischen' ? 'Der Punkt P liegt zwischen den Ladungen: a = ' + show(p.a, 'cm') + ' rechts von Q<sub>1</sub>, b = ' + show(p.b, 'cm') + ' links von Q<sub>2</sub>.'
+        : 'Q<sub>2</sub> liegt a = ' + show(p.a, 'cm') + ' rechts von Q<sub>1</sub>, der Punkt P liegt b = ' + show(p.b, 'cm') + ' rechts von Q<sub>2</sub>.';
+      var text = 'Zwei Punktladungen Q<sub>1</sub> und Q<sub>2</sub> = ' + showSigned(p.Q2, 'nAs') + ' liegen im Vakuum auf der x-Achse. ' + where +
+        ' <span class="nomath">a)</span> Wie groß muss Q<sub>1</sub> sein, damit das Potential in P null ist (Bezug φ(∞) = 0)? ' +
+        '<span class="nomath">b)</span> Berechnen Sie mit diesem Q<sub>1</sub> die x-Komponente der Feldstärke in P.';
+      var steps = [
+        'Abstände zu P: r<sub>1</sub> = ' + si(r1, 'm') + ', r<sub>2</sub> = ' + si(r2, 'm'),
+        'Potentiale addieren sich als Skalare: φ(P) = ' + frac('1', '4πε<sub>0</sub>') + '(' + frac('Q<sub>1</sub>', 'r<sub>1</sub>') + ' + ' + frac('Q<sub>2</sub>', 'r<sub>2</sub>') + ') = 0',
+        'Q<sub>1</sub> = −Q<sub>2</sub> · ' + frac('r<sub>1</sub>', 'r<sub>2</sub>') + ' = ' + resultLine(fQ, 'As').replace(/^Q<sub>1<\/sub> = /, ''),
+        'Feld von Q<sub>1</sub> in P: E<sub>1,x</sub> = ' + si(E1, 'V/m') + '; Feld von Q<sub>2</sub>: E<sub>2,x</sub> = ' + si(E2, 'V/m'),
+        'Superposition (Vektoren): ' + resultLine(fE, 'V/m'),
+        'Merke: φ = 0 in einem Punkt heißt nicht E = 0.'
+      ];
+      var items = [{ x: 0, Q: 0, label: 'Q_1 = ?' }, { x: xQ2 / p.a, Q: p.Q2, label: 'Q_2 = ' + Fig.qText(p.Q2) }, { x: xP / p.a, point: true, label: 'P' }];
+      // Maßstab: Positionen in Vielfachen von a, Maßpfeile mit Beschriftung a und b
+      var dims = p.config === 'zwischen' ? [{ from: 0, to: xP / p.a, label: 'a' }, { from: xP / p.a, to: xQ2 / p.a, label: 'b' }]
+        : [{ from: 0, to: xQ2 / p.a, label: 'a' }, { from: xQ2 / p.a, to: xP / p.a, label: 'b' }];
+      return { text: text, fields: [fQ, fE], steps: steps, figure: Fig.lineRows([{ items: items, dims: dims }]) };
+    }
+  };
+
+  // ---------- Endliche Linienladung und Punktladung (Klausur 2012, Aufgabe 4) ----------
+  CALC.linie_endlich = {
+    title: 'Endliche Linienladung: Feld im Aufpunkt und Kompensation',
+    params: function (rng) {
+      return {
+        a: rng.pick([2, 3, 4, 5]) * 1e-2,
+        m: rng.pick([1, 1, 2]),             // Linie von −m·a bis +m·a
+        k: rng.pick([2, 3, 4]),             // Punktladung bei (k·a, 0)
+        lambda: rng.pick([1, 2, 5, 10, 20]) * 1e-9,
+        Q: rng.sign() * rng.pick([0.5, 1, 2, 5]) * 1e-9
+      };
+    },
+    build: function (p) {
+      var x = p.a;                 // Aufpunkt P = (a, 0)
+      var L = p.m * p.a;           // halbe Länge der Linie
+      var dQ = (p.k - 1) * p.a;    // Abstand Punktladung–P
+      // Coulomb-Integral über die Linie: E_x = λ/(4πε₀) · x · ∫ dy/(x²+y²)^{3/2} von −L bis L = λ L / (2πε₀ x √(x²+L²))
+      var root = Math.sqrt(x * x + L * L);
+      var Elam = p.lambda * L / (2 * Math.PI * Phys.EPS0 * x * root);
+      // Feld der Punktladung in P zeigt (für Q > 0) nach −x, Betrag K·Q/d²
+      var EQ = Phys.K * p.Q / (dQ * dQ);
+      // Kompensation: λ* L / (2πε₀ x √(x²+L²)) = K Q / d²  ⇒  λ* = Q x √(x²+L²) / (2 L d²)
+      var lamStar = p.Q * x * root / (2 * L * dQ * dQ);
+
+      var fE = field('Elam', 'E<sub>λ</sub>(P)', Elam, ['V/m', 'kV/m']);
+      fE.mistakes.push(mistake(p.lambda / (2 * Math.PI * Phys.EPS0 * x), 'formel', 'Formel der unendlich langen Linienladung benutzt? Die Linie ist endlich: Faktor ' + frac('L', '√(x² + L²)') + '.'));
+      fE.mistakes.push(mistake(Elam / 2, 'faktor', 'Nur eine Hälfte der Linie integriert? Grenzen von −L bis +L.'));
+      var fL = field('lam', 'λ*', lamStar, ['pAs/m', 'nAs/m', 'µAs/m']);
+      fL.mistakes.push(mistake(p.Q * x / (2 * dQ * dQ), 'formel', 'Formel der unendlich langen Linienladung benutzt? Hier gilt E<sub>λ</sub> = ' + frac('λ L', '2πε<sub>0</sub> x √(x² + L²)') + '.'));
+      fL.mistakes.push(mistake(p.Q * x * root / (2 * L * p.k * p.k * p.a * p.a), 'formel', 'Abstand der Punktladung zu P ist ' + (p.k - 1) + 'a, nicht ' + p.k + 'a.'));
+
+      var text = 'Eine gerade Linienladung liegt im Vakuum auf der y-Achse von (0, −' + (p.m === 1 ? '' : p.m) + 'a) bis (0, ' + (p.m === 1 ? '' : p.m) + 'a) mit konstanter Ladungsdichte λ. ' +
+        'Im Punkt (' + p.k + 'a, 0) sitzt eine Punktladung Q = ' + showSigned(p.Q, 'nAs') + '. Der Aufpunkt ist P = (a, 0), a = ' + show(p.a, 'cm') + '. ' +
+        '<span class="nomath">a)</span> Berechnen Sie den Betrag der Feldstärke, die die Linienladung allein in P erzeugt, für λ = ' + show(p.lambda, 'nAs/m') + '. ' +
+        '<span class="nomath">b)</span> Welche Ladungsdichte λ* (mit Vorzeichen) muss die Linie tragen, damit das Gesamtfeld in P verschwindet?';
+      var steps = [
+        'Element dQ = λ dy bei (0, y): dE = ' + frac('λ dy', '4πε<sub>0</sub>(x² + y²)') + '; die y-Anteile heben sich aus Symmetrie auf, es bleibt dE<sub>x</sub> = ' + frac('λ x dy', '4πε<sub>0</sub>(x² + y²)<sup>3/2</sup>'),
+        'E<sub>λ</sub> = ' + frac('λ x', '4πε<sub>0</sub>') + integral('−L', 'L') + frac('dy', '(x² + y²)<sup>3/2</sup>') + ' = ' + frac('λ L', '2πε<sub>0</sub> x √(x² + L²)') +
+          ' mit x = a = ' + si(x, 'm') + ', L = ' + si(L, 'm'),
+        resultLine(fE, 'V/m') + ' (zeigt für λ > 0 in +x-Richtung)',
+        'Punktladung, Abstand zu P: d = ' + (p.k - 1) + 'a = ' + si(dQ, 'm') + ': E<sub>Q</sub> = ' + frac('Q', '4πε<sub>0</sub> d²') + ' = ' + si(Math.abs(EQ), 'V/m') + ' in ' + (p.Q > 0 ? '−x' : '+x') + '-Richtung',
+        'E<sub>ges</sub> = 0: ' + frac('λ* L', '2πε<sub>0</sub> x √(x² + L²)') + ' = ' + frac('Q', '4πε<sub>0</sub> d²') + ' ⇒ λ* = ' + frac('Q x √(x² + L²)', '2 L d²'),
+        resultLine(fL, 'As/m')
+      ];
+      var figure = Fig.lineSegmentPoint({ L: p.m, xP: 1, xQ: p.k, lambdaLabel: 'λ', lambdaSign: 1, qSign: p.Q, qLabel: 'Q' });
+      return { text: text, fields: [fE, fL], steps: steps, figure: figure };
+    }
+  };
+
+  // ---------- Füllstand aus gemessener Kapazität (Portfoliotest WS 21/22, WS 24/25) ----------
+  CALC.fuellstand_invers = {
+    title: 'Füllstand aus gemessener Kapazität',
+    params: function (rng) {
+      var variant = rng.pick(['stehend', 'liegend']);
+      if (variant === 'stehend') {
+        var H = rng.pick([10, 20]) * 1e-2;
+        return {
+          variant: variant, H: H,
+          b: rng.pick([5, 10, 20]) * 1e-2,
+          d: rng.pick([2, 5, 10]) * 1e-3,
+          h: rng.pick(H > 0.15 ? [4, 5, 8, 10, 12, 15] : [2, 3, 4, 5, 6, 8]) * 1e-2,
+          epsR: rng.pick([2, 3, 4, 5, 10, 80])
+        };
+      }
+      var H2 = rng.pick([2, 4, 5, 10]) * 1e-2;
+      return {
+        variant: variant, H: H2,
+        A: rng.pick([25, 50, 100, 200]) * 1e-4,
+        h: H2 * rng.pick([0.2, 0.25, 0.4, 0.5, 0.6, 0.75]),
+        epsR: rng.pick([2, 3, 4, 5, 10])
+      };
+    },
+    build: function (p) {
+      var C, Cs, h, C0, fields, steps, text, figure, fC0, fh;
+      if (p.variant === 'stehend') {
+        // Grenzfläche entlang der Feldlinien ⇒ parallel: C = ε₀ b (ε_r h + H − h) / d
+        C = Phys.EPS0 * p.b * (p.epsR * p.h + p.H - p.h) / p.d;
+        Cs = roundSig(C / 1e-12, 4) * 1e-12;                       // "gemessener" Wert, wie im Text angezeigt
+        h = (Cs * p.d / (Phys.EPS0 * p.b) - p.H) / (p.epsR - 1);   // nach h aufgelöst
+        C0 = Phys.EPS0 * p.b * p.H / p.d;
+        fC0 = field('C0', 'C<sub>leer</sub>', C0, ['pF', 'nF']);
+        fh = field('h', 'h', h, ['cm', 'mm']);
+        fh.mistakes.push(mistake((Cs * p.d / (Phys.EPS0 * p.b) - p.H) / p.epsR, 'formel', 'Durch ε<sub>r</sub> statt ε<sub>r</sub> − 1 geteilt? Der Luftanteil H − h steckt auch in C.'));
+        fh.mistakes.push(mistake(p.H - h, 'formel', 'Das ist die Höhe des Luftteils. Gefragt ist die Füllhöhe h.'));
+        text = 'Ein Plattenkondensator steht senkrecht in einem Behälter (Plattenbreite b = ' + show(p.b, 'cm') + ', Plattenhöhe H = ' + show(p.H, 'cm') +
+          ', Plattenabstand d = ' + show(p.d, 'mm') + '). Der Behälter wird mit einer Flüssigkeit (ε<sub>r</sub> = ' + p.epsR + ') gefüllt, man misst die Kapazität C = ' +
+          fmt(Cs / 1e-12) + NB + 'pF. Berechnen Sie die Kapazität C<sub>leer</sub> des leeren Kondensators und die Füllhöhe h.';
+        steps = [
+          'Leer: C<sub>leer</sub> = ' + frac('ε<sub>0</sub> b H', 'd') + ' = ' + resultLine(fC0, 'F').replace(/^C<sub>leer<\/sub> = /, ''),
+          'Grenzfläche entlang der Feldlinien ⇒ parallel: C = ' + frac('ε<sub>0</sub> ε<sub>r</sub> b h', 'd') + ' + ' + frac('ε<sub>0</sub> b (H − h)', 'd') + ' = ' + frac('ε<sub>0</sub> b', 'd') + '(H + (ε<sub>r</sub> − 1) h)',
+          'nach h auflösen: h = ' + frac(frac('C d', 'ε<sub>0</sub> b') + ' − H', 'ε<sub>r</sub> − 1') + ' = ' + frac(si(Cs * p.d / (Phys.EPS0 * p.b), 'm') + ' − ' + si(p.H, 'm'), String(p.epsR - 1)),
+          resultLine(fh, 'm')
+        ];
+        figure = Fig.teilgefuellt(h / p.H, { eps: 'ε_r = ' + p.epsR, H: 'H', h: 'h = ?', d: 'd', note: 'Breite b in die Bildebene hinein' });
+      } else {
+        // Platten oben und unten, Flüssigkeitsoberfläche quer zum Feld ⇒ Reihe:
+        // 1/C = (H − h)/(ε₀A) + h/(ε₀ε_r A)
+        C = Phys.seriesC(Phys.plateCapacitance(p.A, p.H - p.h, 1), Phys.plateCapacitance(p.A, p.h, p.epsR));
+        Cs = roundSig(C / 1e-12, 4) * 1e-12;
+        h = (p.H - Phys.EPS0 * p.A / Cs) / (1 - 1 / p.epsR);
+        C0 = Phys.plateCapacitance(p.A, p.H, 1);
+        fC0 = field('C0', 'C<sub>leer</sub>', C0, ['pF', 'nF']);
+        fh = field('h', 'h', h, ['cm', 'mm']);
+        fh.mistakes.push(mistake(p.H - h, 'formel', 'Das ist die Höhe der Luftschicht. Gefragt ist die Füllhöhe h.'));
+        fh.mistakes.push(mistake((Cs * p.H / (Phys.EPS0 * p.A) - 1) * p.H / (p.epsR - 1), 'formel', 'Parallel statt Reihe gerechnet? Die Flüssigkeitsoberfläche liegt quer zum Feld: Schichtung in Reihe.'));
+        text = 'Ein quaderförmiger Behälter mit Grundfläche A = ' + show(p.A, 'cm²') + ' und Höhe H = ' + show(p.H, p.H < 0.03 ? 'mm' : 'cm') +
+          ' hat Boden und Deckel aus Metall (Kondensatorplatten). Er ist teilweise mit einer Flüssigkeit (ε<sub>r</sub> = ' + p.epsR + ') gefüllt, darüber ist Luft. Gemessen wird C = ' +
+          fmt(Cs / 1e-12) + NB + 'pF. Berechnen Sie die Kapazität C<sub>leer</sub> des leeren Behälters und die Füllhöhe h.';
+        steps = [
+          'Leer: C<sub>leer</sub> = ' + frac('ε<sub>0</sub> A', 'H') + ' = ' + resultLine(fC0, 'F').replace(/^C<sub>leer<\/sub> = /, ''),
+          'Flüssigkeitsoberfläche quer zum Feld ⇒ Reihe: ' + frac('1', 'C') + ' = ' + frac('H − h', 'ε<sub>0</sub> A') + ' + ' + frac('h', 'ε<sub>0</sub> ε<sub>r</sub> A'),
+          '⇒ ' + frac('ε<sub>0</sub> A', 'C') + ' = H − h (1 − ' + frac('1', 'ε<sub>r</sub>') + ') ⇒ h = ' + frac('H − ε<sub>0</sub>A/C', '1 − 1/ε<sub>r</sub>'),
+          'ε<sub>0</sub>A/C = ' + si(Phys.EPS0 * p.A / Cs, 'm'),
+          resultLine(fh, 'm')
+        ];
+        figure = Fig.fuellstandLiegend(h / p.H, { eps: 'ε_r = ' + p.epsR, H: 'H', h: 'h = ?', top: 'Grundfläche A' });
+      }
+      if (!(h > 0 && h < p.H)) return null;
+      fields = [fC0, fh];
+      return { text: text, fields: fields, steps: steps, figure: figure };
+    }
+  };
+
+  // ---------- Linienladungsdichte aus Teilchendichte (Portfoliotests WS 21/22 und WS 24/25) ----------
+  var METALLE = [
+    { name: 'Kupfer', n: 8.45e22 }, { name: 'Aluminium', n: 18.1e22 }, { name: 'Silber', n: 5.86e22 },
+    { name: 'Gold', n: 5.90e22 }, { name: 'Natrium', n: 2.65e22 }
+  ];
+  var IONEN = [
+    { name: 'H₃⁺-Molekülionen', z: 1, atoms: 3 }, { name: 'Ca²⁺-Ionen', z: 2, atoms: 1 }, { name: 'Cl⁻-Ionen', z: -1, atoms: 1 },
+    { name: 'SO₄²⁻-Ionen', z: -2, atoms: 5 }, { name: 'Al³⁺-Ionen', z: 3, atoms: 1 }
+  ];
+
+  CALC.linienladung_dichte = {
+    title: 'Linienladungsdichte aus Teilchenzahl oder -dichte',
+    params: function (rng) {
+      if (rng.next() < 0.5) {
+        return { variant: 'draht', metall: rng.pick(METALLE), r: rng.pick([0.5, 1, 1.5, 2]) * 1e-3, l: rng.pick([10, 50, 100]) * 1e-2 };
+      }
+      return { variant: 'ionen', ion: rng.pick(IONEN), N: rng.pick([1, 2, 5]) * Math.pow(10, rng.pick([14, 15, 16])), l: rng.pick([5, 10, 14.4, 20, 50]) * 1e-2 };
+    },
+    build: function (p) {
+      var e = Phys.E_CHARGE;
+      var fields, steps, text, figure;
+      if (p.variant === 'draht') {
+        var nSI = p.metall.n * 1e6;                         // 1/cm³ -> 1/m³
+        var Aq = Math.PI * p.r * p.r;                       // Querschnittsfläche
+        var lam = nSI * e * Aq;                             // λ = n·e·A (Betrag)
+        var fL = field('lam', '|λ|', lam, ['As/cm']);
+        fL.mistakes.push(mistake(nSI * e * Math.PI * 4 * p.r * p.r, 'faktor', 'Durchmesser statt Radius eingesetzt? A = πr².'));
+        fL.mistakes.push(mistake(nSI * e * p.r * p.r, 'faktor', 'π vergessen? Kreisfläche A = πr².'));
+        fL.mistakes.push(mistake(nSI * e * 2 * Math.PI * p.r, 'formel', 'Umfang 2πr statt Fläche πr² genommen?'));
+        var fQ = field('Q', '|Q|', lam * p.l, ['As', 'kAs']);
+        fQ.mistakes.push(mistake(nSI * e * Math.PI * 4 * p.r * p.r * p.l, 'faktor', 'Durchmesser statt Radius eingesetzt? A = πr².'));
+        text = 'In ' + p.metall.name + ' gibt es n = ' + fmt(p.metall.n) + NB + 'cm<sup>−3</sup> frei bewegliche Elektronen. Ein gerader Draht hat den Radius r = ' + show(p.r, 'mm') +
+          '. Berechnen Sie den Betrag der Linienladungsdichte |λ| der freien Elektronen (Ladung pro Länge, in As/cm) und den Betrag ihrer Gesamtladung |Q| in einem Drahtstück der Länge l = ' + show(p.l, 'cm') + '.';
+        steps = [
+          'Umrechnen in SI: n = ' + fmt(p.metall.n) + NB + 'cm<sup>−3</sup> = ' + fmt(nSI) + NB + 'm<sup>−3</sup> (1 cm³ = 10<sup>−6</sup> m³), r = ' + si(p.r, 'm'),
+          'Querschnitt: A = πr² = ' + si(Aq, 'm²'),
+          'Ladung pro Länge: |λ| = n · e · A = ' + si(lam, 'As/m') + ' = <b>' + show(lam, 'As/cm') + '</b>',
+          'Ladung im Stück: |Q| = |λ| · l = ' + resultLine(fQ, 'As').replace(/^\|Q\| = /, '')
+        ];
+        figure = Fig.drahtFig('draht', { r: 'r', n: 'n = ' + fmtPlain(p.metall.n) + ' cm⁻³', note: p.metall.name + ', Länge l' });
+        fields = [fL, fQ];
+      } else {
+        var ion = p.ion;
+        var Q = p.N * ion.z * e;
+        var lamI = Q / p.l;
+        var fQi = field('Q', 'Q', Q, ['nAs', 'µAs', 'mAs', 'As']);
+        if (Math.abs(ion.z) !== 1) fQi.mistakes.push(mistake(p.N * Math.sign(ion.z) * e, 'formel', 'Ladungszahl vergessen? Jedes Ion trägt ' + ion.z + '·e.'));
+        if (ion.atoms > 1) fQi.mistakes.push(mistake(p.N * ion.z * ion.atoms * e, 'formel', 'Atome gezählt? Ein Molekülion trägt insgesamt nur ' + ion.z + '·e, egal aus wie vielen Atomen es besteht.'));
+        var fLi = field('lam', 'λ', lamI, ['nAs/m', 'µAs/m', 'mAs/m', 'As/m']);
+        fLi.mistakes.push(mistake(Q * p.l, 'formel', 'Mit l multipliziert? λ = ' + frac('Q', 'l') + '.'));
+        if (Math.abs(ion.z) !== 1) fLi.mistakes.push(mistake(p.N * Math.sign(ion.z) * e / p.l, 'formel', 'Ladungszahl vergessen? Jedes Ion trägt ' + ion.z + '·e.'));
+        if (ion.atoms > 1) fLi.mistakes.push(mistake(p.N * ion.z * ion.atoms * e / p.l, 'formel', 'Ein Molekülion trägt insgesamt nur ' + ion.z + '·e.'));
+        text = 'N = ' + fmt(p.N) + ' ' + ion.name + ' sind gleichmäßig auf einer geraden Strecke der Länge l = ' + show(p.l, 'cm') +
+          ' verteilt (Ladung je Ion: ' + (ion.z > 0 ? '+' : '−') + (Math.abs(ion.z) === 1 ? '' : Math.abs(ion.z)) + 'e). Berechnen Sie die Gesamtladung Q und die Linienladungsdichte λ (jeweils mit Vorzeichen).';
+        steps = [
+          'Ladung je Ion: ' + ion.z + ' · e = ' + si(ion.z * e, 'As'),
+          'Gesamtladung: Q = N · ' + ion.z + 'e = ' + resultLine(fQi, 'As').replace(/^Q = /, ''),
+          'Linienladungsdichte: λ = ' + frac('Q', 'l') + ' mit l = ' + si(p.l, 'm') + ': ' + resultLine(fLi, 'As/m')
+        ];
+        figure = Fig.drahtFig('ionen', { sign: ion.z, l: 'l = ' + show(p.l, 'cm').replace(NB, ' '), n: 'N = ' + fmtPlain(p.N) + ' Ionen' });
+        fields = [fQi, fLi];
+      }
+      return { text: text, fields: fields, steps: steps, figure: figure };
+    }
+  };
+
+  // ---------- Ladung auf Liniensegmenten im Raster (Portfoliotest WS 21/22) ----------
+  CALC.liniensegment = {
+    title: 'Ladung auf Liniensegmenten',
+    params: function (rng) {
+      var P0 = { x: rng.randInt(-1, 1), y: rng.randInt(-1, 0) };
+      var d1, d2;
+      do {
+        d1 = { x: rng.randInt(-2, 2), y: rng.randInt(-2, 2) };
+        d2 = { x: rng.randInt(-2, 2), y: rng.randInt(-2, 2) };
+      } while ((d1.x === 0 && d1.y === 0) || (d2.x === 0 && d2.y === 0) ||
+               (d1.x * d2.y - d1.y * d2.x === 0) ||                       // nicht auf einer Geraden
+               (d1.x === 0 || d1.y === 0) && (d2.x === 0 || d2.y === 0));  // mindestens eine schräge Strecke
+      return {
+        P0: P0, d1: d1, d2: d2,
+        a: rng.pick([2, 5, 10, 20]) * 1e-2,
+        l1: rng.sign() * rng.pick([2, 5, 10, 20, 50]) * 1e-9,
+        l2: rng.sign() * rng.pick([2, 5, 10, 20, 50]) * 1e-9
+      };
+    },
+    build: function (p) {
+      var P1 = { x: p.P0.x + p.d1.x, y: p.P0.y + p.d1.y };
+      var P2 = { x: P1.x + p.d2.x, y: P1.y + p.d2.y };
+      var L1 = p.a * Math.hypot(p.d1.x, p.d1.y);       // Pythagoras im Raster
+      var L2 = p.a * Math.hypot(p.d2.x, p.d2.y);
+      var Q = p.l1 * L1 + p.l2 * L2;                    // Q = Σ λ·L
+      if (Math.abs(Q) < 0.05 * (Math.abs(p.l1 * L1) + Math.abs(p.l2 * L2))) return null;
+      var fL1 = field('L1', 'L<sub>1</sub>', L1, ['mm', 'cm', 'm']);
+      fL1.mistakes.push(mistake(p.a * (Math.abs(p.d1.x) + Math.abs(p.d1.y)), 'formel', 'Δx + Δy addiert? Die Länge einer schrägen Strecke ist ' + sqrt('Δx² + Δy²') + '.'));
+      var fQ = field('Q', 'Q<sub>ges</sub>', Q, ['pAs', 'nAs', 'µAs']);
+      fQ.mistakes.push(mistake(p.l1 * p.a * (Math.abs(p.d1.x) + Math.abs(p.d1.y)) + p.l2 * p.a * (Math.abs(p.d2.x) + Math.abs(p.d2.y)), 'formel',
+        'Δx + Δy statt ' + sqrt('Δx² + Δy²') + ' als Länge genommen?'));
+      fQ.mistakes.push(mistake(p.l1 * L1, 'formel', 'Nur das erste Segment? Beide Teilladungen addieren.'));
+      fQ.mistakes.push(mistake(Math.abs(p.l1 * L1) + Math.abs(p.l2 * L2), 'vorzeichen', 'Vorzeichen der Ladungsdichten beachten.'));
+      var pt = function (P) { return '(' + aText(P.x) + ', ' + aText(P.y) + ')'; };
+      var text = 'Eine Linienladung besteht aus zwei geraden Segmenten (Vakuum, Raster a = ' + show(p.a, 'cm') + '): Segment 1 von ' + pt(p.P0) + ' nach ' + pt(P1) +
+        ' mit λ<sub>1</sub> = ' + showSigned(p.l1, 'nAs/m') + ', Segment 2 von ' + pt(P1) + ' nach ' + pt(P2) + ' mit λ<sub>2</sub> = ' + showSigned(p.l2, 'nAs/m') +
+        '. Berechnen Sie die Länge L<sub>1</sub> des ersten Segments und die Gesamtladung Q<sub>ges</sub>.';
+      var steps = [
+        'Längen im Raster (Pythagoras): L = a · ' + sqrt('Δx² + Δy²'),
+        'Segment 1: Δx = ' + aText(p.d1.x) + ', Δy = ' + aText(p.d1.y) + ' ⇒ ' + resultLine(fL1, 'm'),
+        'Segment 2: Δx = ' + aText(p.d2.x) + ', Δy = ' + aText(p.d2.y) + ' ⇒ L<sub>2</sub> = ' + si(L2, 'm'),
+        'Ladung je Segment: Q<sub>i</sub> = λ<sub>i</sub> L<sub>i</sub>: Q<sub>1</sub> = ' + si(p.l1 * L1, 'As') + ', Q<sub>2</sub> = ' + si(p.l2 * L2, 'As'),
+        'Summe: ' + resultLine(fQ, 'As')
+      ];
+      var xs = [p.P0.x, P1.x, P2.x, 0], ys = [p.P0.y, P1.y, P2.y, 0];
+      var cross = p.d1.x * p.d2.y - p.d1.y * p.d2.x;   // > 0: Knick nach links
+      var figure = Fig.gridFig({
+        xmin: Math.min.apply(null, xs) - 1, xmax: Math.max.apply(null, xs) + 1,
+        ymin: Math.min.apply(null, ys) - 1, ymax: Math.max.apply(null, ys) + 1, ticks: true,
+        // Beschriftungen auf die Außenseite des Knicks (weg vom jeweils anderen Segment)
+        segments: [{ x1: p.P0.x, y1: p.P0.y, x2: P1.x, y2: P1.y, sign: p.l1, label: 'λ_1', side: cross > 0 ? 1 : -1 },
+                   { x1: P1.x, y1: P1.y, x2: P2.x, y2: P2.y, sign: p.l2, label: 'λ_2', side: cross > 0 ? 1 : -1 }],
+        points: [{ x: p.P0.x, y: p.P0.y, label: 'Start' }]
+      });
+      return { text: text, fields: [fL1, fQ], steps: steps, figure: figure };
+    }
+  };
+
+  // =====================================================================
   //  MULTIPLE CHOICE
   // =====================================================================
 
@@ -2059,6 +2429,380 @@ var Tasks = (function () {
       var formulas = { F: 'F = ' + frac('Qq', '4πεr²'), E: 'E = ' + frac('Q', '4πεr²'), phi: 'φ = ' + frac('Q', '4πεr'), D: 'D = ' + frac('Q', '4πr²') + ' (ohne ε!)' };
       return factorMC(rng, 'Eine Punktladung Q erzeugt in einem Aufpunkt im Abstand r ein Feld. ' + changeText + ' Wie ändert sich ' + namesP[askedP] + '?',
         ratioP, cands, formulas[askedP] + ' ⇒ ' + factorShort(ratioP) + '.');
+    }
+  };
+
+  // =====================================================================
+  //  MC mit Abbildung nach dem Muster der Altklausuren
+  //  (Richtung von Kraft und Feld, Tabelle, Feldlinienbild, Rangfolge, Ersatzschaltbild)
+  // =====================================================================
+
+  // Acht Richtungen (0 = +x, dann jeweils 45° gegen den Uhrzeigersinn) als Antworttext
+  var DIR_TEXT = [
+    '→ in Richtung e<sub>x</sub>', '↗ in Richtung e<sub>x</sub> + e<sub>y</sub>', '↑ in Richtung e<sub>y</sub>', '↖ in Richtung −e<sub>x</sub> + e<sub>y</sub>',
+    '← in Richtung −e<sub>x</sub>', '↙ in Richtung −e<sub>x</sub> − e<sub>y</sub>', '↓ in Richtung −e<sub>y</sub>', '↘ in Richtung e<sub>x</sub> − e<sub>y</sub>'
+  ];
+
+  // Richtungsindex 0..7 eines Vektors, oder −1, wenn er nicht genau auf einer der acht Richtungen liegt
+  function dirIndex(vx, vy) {
+    var m = Math.hypot(vx, vy);
+    if (m < 1e-12) return -1;
+    var ang = Math.atan2(vy, vx) / (Math.PI / 4);        // in Achteln einer Umdrehung
+    var k = Math.round(ang);
+    if (Math.abs(ang - k) > 1e-9) return -1;
+    return ((k % 8) + 8) % 8;
+  }
+
+  // Ladung als Vielfaches von Q: 2 -> "+2Q", −1 -> "−Q"
+  function qMult(n, name) {
+    name = name || 'Q';
+    var abs = Math.abs(n);
+    return (n > 0 ? '+' : '−') + (abs === 1 ? '' : fmt(abs)) + name;
+  }
+
+  // Richtungs-MC aus richtigem Index und Kandidaten für falsche Antworten (je Index 0..7 oder 'null' für E = 0).
+  // Antworten in fester Reihenfolge (nach Winkel), damit man sie leicht findet.
+  function directionMC(text, correct, candidates, explanation, nullText) {
+    var chosen = [correct];
+    for (var i = 0; i < candidates.length && chosen.length < 4; i++) {
+      if (chosen.indexOf(candidates[i]) < 0) chosen.push(candidates[i]);
+    }
+    chosen.sort(function (a, b) { return (a === 'null' ? 99 : a) - (b === 'null' ? 99 : b); });
+    var options = chosen.map(function (k) { return k === 'null' ? nullText : DIR_TEXT[k]; });
+    return { text: text, options: options, correctIndex: chosen.indexOf(correct), explanation: explanation };
+  }
+
+  // ---------- Richtung der Gesamtkraft auf eine Ladung im Raster (Portfoliotest WS 21/22) ----------
+  MC.richtung_kraft = {
+    title: 'Richtung der Gesamtkraft (Abbildung)', cat: 'bild',
+    gen: function (rng) {
+      var q, others, F, k;
+      for (var tries = 0; tries < 2000; tries++) {
+        q = rng.sign();
+        var n = rng.next() < 0.6 ? 2 : 3;
+        others = [];
+        while (others.length < n) {
+          var c = { x: rng.randInt(-2, 2), y: rng.randInt(-2, 2), n: rng.sign() * rng.pick([1, 1, 2, 4]) };
+          if ((c.x === 0 && c.y === 0) || others.some(function (o) { return o.x === c.x && o.y === c.y; })) continue;
+          others.push(c);
+        }
+        // Coulomb (in Einheiten k·Q·|q|/a²): F_i = q·n_i·(Ziel − Ort_i)/r³, Ziel im Ursprung
+        F = { x: 0, y: 0 };
+        others.forEach(function (o) {
+          var r3 = Math.pow(o.x * o.x + o.y * o.y, 1.5);
+          F.x += q * o.n * (-o.x) / r3;
+          F.y += q * o.n * (-o.y) / r3;
+        });
+        k = dirIndex(F.x, F.y);
+        if (k >= 0) break;
+      }
+      if (k < 0) throw new Error('richtung_kraft: keine passende Anordnung gefunden');
+      // falsche Antworten: entgegengesetzt, ohne Vorzeichen gerechnet, Nachbarrichtungen
+      var Fabs = { x: 0, y: 0 };
+      others.forEach(function (o) {
+        var r3 = Math.pow(o.x * o.x + o.y * o.y, 1.5);
+        Fabs.x += Math.abs(o.n) * (-o.x) / r3;
+        Fabs.y += Math.abs(o.n) * (-o.y) / r3;
+      });
+      var kAbs = dirIndex(Fabs.x, Fabs.y);
+      var cands = [(k + 4) % 8];
+      if (kAbs >= 0) cands.push(kAbs);
+      cands = cands.concat(rng.shuffle([(k + 1) % 8, (k + 7) % 8]), [(k + 2) % 8, (k + 6) % 8]);
+
+      var lines = others.map(function (o, i) {
+        var r2 = o.x * o.x + o.y * o.y;
+        var r3 = Math.pow(r2, 1.5);
+        return 'Q<sub>' + (i + 1) + '</sub> = ' + qMult(o.n) + ' bei (' + aText(o.x) + ', ' + aText(o.y) + '), r² = ' + r2 + 'a²: ' +
+          '<span class="vec">F</span><sub>' + (i + 1) + '</sub> = (' + fmt(q * o.n * -o.x / r3) + ' | ' + fmt(q * o.n * -o.y / r3) + ') · ' + frac('Q|q|', '4πε<sub>0</sub>a²');
+      });
+      var expl = 'Jede Kraft zeigt von der anderen Ladung weg (gleiche Vorzeichen) bzw. zu ihr hin (verschiedene Vorzeichen), Betrag ∝ ' + frac('|Q<sub>i</sub> q|', 'r²') + '. ' +
+        lines.join('; ') + '. Summe: (' + fmt(F.x) + ' | ' + fmt(F.y) + ') ⇒ ' + DIR_TEXT[k] + '.';
+      var charges = others.map(function (o, i) { return { x: o.x, y: o.y, Q: o.n, label: 'Q_' + (i + 1) + ' = ' + qMult(o.n) }; });
+      charges.push({ x: 0, y: 0, Q: q, label: q > 0 ? 'q > 0' : 'q < 0' });
+      var res = directionMC('Punktladungen sitzen im Vakuum auf den Gitterpunkten eines Rasters mit Gitterabstand a (siehe Abbildung). ' +
+        'In welche Richtung zeigt die Gesamtkraft auf die Ladung q im Ursprung?', k, cands, expl);
+      res.figure = Fig.gridFig({ xmin: -2, xmax: 2, ymin: -2, ymax: 2, s: 54, ticks: true, charges: charges });
+      res.data = { q: q, others: others };
+      return res;
+    }
+  };
+
+  // ---------- Richtung des Feldes im Mittelpunkt von Viertelkreis-Linienladungen (Portfoliotest WS 24/25) ----------
+  MC.richtung_bogen = {
+    title: 'Feldrichtung im Mittelpunkt von Kreisbögen (Abbildung)', cat: 'bild',
+    gen: function (rng) {
+      var arcs, E, k;
+      for (var tries = 0; tries < 500; tries++) {
+        var n = rng.pick([1, 1, 2, 2, 3]);
+        var qs = rng.shuffle([0, 1, 2, 3]).slice(0, n);
+        arcs = qs.map(function (qd) { return { q: qd, sign: rng.sign() }; });
+        // Viertelbogen von θ0 bis θ1 mit Ladungsdichte λ: E = λ/(4πε₀R) · (−(sin θ1 − sin θ0), cos θ1 − cos θ0)
+        // (Integral über die Beiträge λR dθ/(4πε₀R²), jeweils vom Bogen zum Mittelpunkt hin gerichtet)
+        E = { x: 0, y: 0 };
+        arcs.forEach(function (a) {
+          var t0 = a.q * Math.PI / 2, t1 = t0 + Math.PI / 2;
+          E.x += a.sign * -(Math.round(Math.sin(t1)) - Math.round(Math.sin(t0)));
+          E.y += a.sign * (Math.round(Math.cos(t1)) - Math.round(Math.cos(t0)));
+        });
+        k = dirIndex(E.x, E.y);
+        var zero = E.x === 0 && E.y === 0;
+        if (k >= 0 || zero) break;
+      }
+      var correct = (E.x === 0 && E.y === 0) ? 'null' : k;
+      var cands = correct === 'null' ? rng.shuffle([0, 1, 2, 3, 4, 5, 6, 7]) : [(k + 4) % 8, 'null', rng.pick([(k + 1) % 8, (k + 7) % 8]), (k + 2) % 8];
+      var parts = arcs.map(function (a) {
+        var t0 = a.q * Math.PI / 2, t1 = t0 + Math.PI / 2;
+        var ex = a.sign * -(Math.round(Math.sin(t1)) - Math.round(Math.sin(t0)));
+        var ey = a.sign * (Math.round(Math.cos(t1)) - Math.round(Math.cos(t0)));
+        return (a.sign > 0 ? '+λ' : '−λ') + ' im ' + (a.q + 1) + '. Quadranten: (' + ex + ' | ' + ey + ')';
+      });
+      var expl = 'Ein Viertelbogen erzeugt im Mittelpunkt E = ' + frac('λ', '4πε<sub>0</sub>R') + '·' + integral('θ<sub>0</sub>', 'θ<sub>0</sub>+π/2') + '(−cos θ, −sin θ) dθ: ' +
+        'bei +λ zeigt das Feld vom Bogen weg (zur Mitte des gegenüberliegenden Quadranten), Betrag √2·' + frac('|λ|', '4πε<sub>0</sub>R') + '. ' +
+        'Beiträge in Einheiten von ' + frac('|λ|', '4πε<sub>0</sub>R') + ': ' + parts.join('; ') + '. Summe: (' + E.x + ' | ' + E.y + ') ⇒ ' +
+        (correct === 'null' ? 'E = 0.' : DIR_TEXT[k] + '.');
+      var res = directionMC('Linienladungen in Form von Viertelkreisbögen (Radius R, gleicher Betrag |λ|, Vorzeichen siehe Abbildung) liegen im Vakuum um den Punkt M. ' +
+        'In welche Richtung zeigt die elektrische Feldstärke im Mittelpunkt M?', correct, cands, expl, 'E = 0 (die Beiträge heben sich auf)');
+      res.figure = Fig.arcsFig(arcs, 'R');
+      res.data = { arcs: arcs };
+      return res;
+    }
+  };
+
+  // ---------- Tabelle: wird kleiner / bleibt gleich / wird größer (Verständnistest 2008, Aufgabe 6) ----------
+  var TREND_QTY = ['C', 'Q', 'U', 'E', 'D', 'W'];
+  function trendSym(r) { return Math.abs(r - 1) < 1e-9 ? '=' : (r > 1 ? '↑' : '↓'); }
+  function trendHTML(syms) {
+    return '<span class="trend">' + TREND_QTY.map(function (x, i) { return '<span>' + x + ' ' + syms[i] + '</span>'; }).join('') + '</span>';
+  }
+
+  MC.trend_tabelle = {
+    title: 'Tabelle: Welche Größe wird kleiner, bleibt gleich, wird größer?', cat: 'qualitativ',
+    gen: function (rng) {
+      var fixed = rng.pick(['U', 'Q']);
+      var change = rng.pick(['diel_ein', 'diel_aus', 'd_gross', 'd_klein', 'A_gross']);
+      var A0 = 1e-2, d0 = 1e-3, n = 3;
+      var bA = A0, bd = d0, be = 1, aA = A0, ad = d0, ae = 1;
+      if (change === 'diel_ein') ae = n;
+      if (change === 'diel_aus') be = n;
+      if (change === 'd_gross') ad = 2 * d0;
+      if (change === 'd_klein') ad = d0 / 2;
+      if (change === 'A_gross') aA = 2 * A0;
+      function syms(fx) {
+        var v = fx === 'Q' ? 1e-8 : 100;
+        var b = plateState(bA, bd, be, fx, v), a = plateState(aA, ad, ae, fx, v);
+        return TREND_QTY.map(function (x) { return trendSym(a[x] / b[x]); });
+      }
+      var right = syms(fixed);
+      var other = syms(fixed === 'U' ? 'Q' : 'U');
+      // falsche Antworten: die Tabelle für den anderen Fall, dann jeweils eine Zeile verändert
+      var candidates = [other];
+      TREND_QTY.forEach(function (x, i) {
+        if (x === fixed) return;
+        ['↑', '=', '↓'].forEach(function (sy) {
+          if (sy === right[i]) return;
+          var c = right.slice();
+          c[i] = sy;
+          candidates.push(c);
+        });
+      });
+      var correct = trendHTML(right);
+      var wrongs = [];
+      var pool = [candidates[0]].concat(rng.shuffle(candidates.slice(1)));
+      for (var i = 0; i < pool.length && wrongs.length < 3; i++) {
+        var h = trendHTML(pool[i]);
+        if (h !== correct && wrongs.indexOf(h) < 0) wrongs.push(h);
+      }
+      var changeText = {
+        diel_ein: 'Zwischen die Platten (vorher Luft) wird ein Dielektrikum mit ε<sub>r</sub> > 1 geschoben, das den Raum ganz ausfüllt.',
+        diel_aus: 'Das Dielektrikum (ε<sub>r</sub> > 1), das den Raum zwischen den Platten ausfüllt, wird herausgezogen.',
+        d_gross: 'Der Plattenabstand d wird vergrößert.',
+        d_klein: 'Der Plattenabstand d wird verkleinert.',
+        A_gross: 'Die Plattenfläche A wird vergrößert (gleicher Abstand).'
+      }[change];
+      var fixedText = fixed === 'U' ? 'Ein Plattenkondensator bleibt an einer Spannungsquelle angeschlossen (U konstant).' : 'Ein geladener Plattenkondensator ist von der Quelle getrennt (Q konstant).';
+      var q = makeMC(rng, fixedText + ' ' + changeText + ' Welche Zeile gibt richtig an, wie sich Kapazität C, Ladung Q, Spannung U, Feldstärke E, Flussdichte D und Energie W ändern? ' +
+        '(↑ wird größer, = bleibt gleich, ↓ wird kleiner)', correct, wrongs, '');
+      // Erklärung: Formeln und die richtige Zeile als Text
+      q.explanation = (fixed === 'U' ? 'U fest: E = ' + frac('U', 'd') + ', Q = CU, D = εE, W = ½CU².' : 'Q fest: D = ' + frac('Q', 'A') + ', U = ' + frac('Q', 'C') + ', E = ' + frac('U', 'd') + ', W = ' + frac('Q²', '2C') + '.') +
+        ' Mit C = ' + frac('εA', 'd') + ' folgt: ' + TREND_QTY.map(function (x, i) { return x + ' ' + right[i]; }).join(', ') + '.';
+      var gapB = 60, gapA = change === 'd_gross' ? 100 : (change === 'd_klein' ? 34 : 60);
+      var src = fixed === 'U' ? 'quelle' : 'abgeklemmt';
+      q.figure = Fig.capChange(
+        { gap: gapB, diel: be > 1, dielLabel: 'ε_r', source: src, title: 'vorher', uLabel: 'U', dimLabel: 'd' },
+        { gap: gapA, diel: ae > 1, dielLabel: 'ε_r', source: src, title: change === 'A_gross' ? 'nachher (A größer)' : 'nachher', uLabel: 'U', dimLabel: change.charAt(0) === 'd' ? 'd′' : 'd' });
+      q.data = { fixed: fixed, change: change, right: right };
+      return q;
+    }
+  };
+
+  // ---------- Feldlinienbild deuten (Portfoliotest WS 24/25) ----------
+  var FELD_SIGN = { '++': 'Q<sub>1</sub> &gt; 0, Q<sub>2</sub> &gt; 0', '+-': 'Q<sub>1</sub> &gt; 0, Q<sub>2</sub> &lt; 0', '-+': 'Q<sub>1</sub> &lt; 0, Q<sub>2</sub> &gt; 0', '--': 'Q<sub>1</sub> &lt; 0, Q<sub>2</sub> &lt; 0' };
+  var FELD_REL = { '>': '|Q<sub>1</sub>| &gt; |Q<sub>2</sub>|', '=': '|Q<sub>1</sub>| = |Q<sub>2</sub>|', '<': '|Q<sub>1</sub>| &lt; |Q<sub>2</sub>|' };
+
+  MC.feldbild = {
+    title: 'Feldlinienbild zweier Ladungen deuten (Abbildung)', cat: 'bild',
+    gen: function (rng) {
+      var m1 = rng.pick([1, 2, 3]), m2 = rng.next() < 0.25 ? m1 : rng.pick([1, 2, 3]);
+      var q1 = rng.sign() * m1, q2 = rng.sign() * m2;
+      var res;
+      if (rng.next() < 0.6) {
+        // Vorzeichen und Betragsverhältnis aus dem Bild ablesen
+        var sKey = (q1 > 0 ? '+' : '-') + (q2 > 0 ? '+' : '-');
+        var rKey = m1 > m2 ? '>' : (m1 < m2 ? '<' : '=');
+        var label = function (s, r) { return FELD_SIGN[s] + ', ' + FELD_REL[r]; };
+        var correct = label(sKey, rKey);
+        // falsch: erst Antworten, die sich nur in einem Merkmal unterscheiden
+        var near = [], far = [];
+        Object.keys(FELD_SIGN).forEach(function (s) {
+          Object.keys(FELD_REL).forEach(function (r) {
+            if (s === sKey && r === rKey) return;
+            ((s === sKey || r === rKey) ? near : far).push(label(s, r));
+          });
+        });
+        var wrongs = rng.shuffle(near).slice(0, 2).concat(rng.shuffle(far).slice(0, 1));
+        res = makeMC(rng, 'Die Abbildung zeigt das Feldlinienbild zweier Punktladungen Q<sub>1</sub> (links) und Q<sub>2</sub> (rechts). Die Zahl der Feldlinien ist proportional zum Betrag der Ladung. Welche Aussage passt zum Bild?',
+          correct, wrongs,
+          'Feldlinien beginnen bei positiven und enden bei negativen Ladungen (Pfeilrichtung). Die Zahl der Linien an einer Ladung ist proportional zu |Q|: ' +
+          'hier ' + 4 * m1 + ' Linien an Q<sub>1</sub> und ' + 4 * m2 + ' an Q<sub>2</sub>' + (q1 * q2 < 0 && m1 !== m2 ? ' (die übrigen Linien der größeren Ladung laufen ins Unendliche)' : '') + '. Also: ' + correct + '.');
+        res.figure = Fig.fieldLines(q1, q2, []);
+        res.data = { q1: q1, q2: q2, variant: 'ladung' };
+      } else {
+        // |E| an zwei Punkten vergleichen: dichte Feldlinien = großes |E|
+        var pts = [];
+        for (var x = -2.5; x <= 2.5; x += 0.5) {
+          for (var y = -1.5; y <= 1.5; y += 0.5) {
+            if (Math.hypot(x + 1, y) < 0.45 || Math.hypot(x - 1, y) < 0.45) continue;
+            pts.push({ x: x, y: y });
+          }
+        }
+        var Emag = function (P) {
+          var e1 = Phys.pointFieldVec(q1, -1, 0, P.x, P.y), e2 = Phys.pointFieldVec(q2, 1, 0, P.x, P.y);
+          return Math.hypot(e1.x + e2.x, e1.y + e2.y);
+        };
+        var A, B, EA, EB;
+        do {
+          A = rng.pick(pts);
+          B = rng.pick(pts);
+          EA = Emag(A);
+          EB = Emag(B);
+        } while (Math.hypot(A.x - B.x, A.y - B.y) < 1 || Math.max(EA, EB) < 3 * Math.min(EA, EB) ||
+                 Math.max(EA, EB) > 50 * Math.min(EA, EB));   // deutlich verschieden, aber kein Punkt mit E = 0
+        var c2 = EA > EB ? '|E<sub>A</sub>| &gt; |E<sub>B</sub>|' : '|E<sub>A</sub>| &lt; |E<sub>B</sub>|';
+        var w2 = [EA > EB ? '|E<sub>A</sub>| &lt; |E<sub>B</sub>|' : '|E<sub>A</sub>| &gt; |E<sub>B</sub>|', '|E<sub>A</sub>| = |E<sub>B</sub>|', 'Das lässt sich aus einem Feldlinienbild nicht ablesen.'];
+        res = makeMC(rng, 'Die Abbildung zeigt das Feldlinienbild zweier Punktladungen mit den Punkten A und B. Wie verhalten sich die Beträge der Feldstärke in A und B?',
+          c2, w2, 'Die Dichte der Feldlinien ist ein Maß für |E|: Wo die Linien enger liegen (nahe an den Ladungen), ist das Feld stärker. ' +
+          'Rechnung im Modell: |E<sub>A</sub>| : |E<sub>B</sub>| ≈ ' + fmt(EA / EB) + '.');
+        res.figure = Fig.fieldLines(q1, q2, [{ x: A.x, y: A.y, label: 'A' }, { x: B.x, y: B.y, label: 'B' }]);
+        res.data = { q1: q1, q2: q2, variant: 'feld', A: A, B: B };
+      }
+      return res;
+    }
+  };
+
+  // ---------- Rangfolge der Kraft in vier Anordnungen (Portfoliotest WS 24/25) ----------
+  MC.rangfolge = {
+    title: 'Rangfolge der Coulomb-Kraft in vier Anordnungen (Abbildung)', cat: 'bild',
+    gen: function (rng) {
+      var panels, mags;
+      for (var tries = 0; tries < 500; tries++) {
+        panels = [];
+        mags = [];
+        for (var i = 0; i < 4; i++) {
+          var n = rng.next() < 0.5 ? 1 : 2;
+          var cs = [];
+          while (cs.length < n) {
+            var c = { x: rng.randInt(-2, 2), y: rng.randInt(-2, 2), n: rng.sign() * rng.pick([1, 2, 3, 4]) };
+            if ((c.x === 0 && c.y === 0) || cs.some(function (o) { return o.x === c.x && o.y === c.y; })) continue;
+            cs.push(c);
+          }
+          // Kraft auf q > 0 im Ursprung in Einheiten von k·Q·q/a²
+          var F = { x: 0, y: 0 };
+          cs.forEach(function (o) {
+            var r3 = Math.pow(o.x * o.x + o.y * o.y, 1.5);
+            F.x += o.n * -o.x / r3;
+            F.y += o.n * -o.y / r3;
+          });
+          panels.push(cs);
+          mags.push(Math.hypot(F.x, F.y));
+        }
+        var sorted = mags.slice().sort(function (a, b) { return a - b; });
+        var distinct = sorted[0] > 0.05 && sorted.every(function (v, j) { return j === 0 || v > 1.15 * sorted[j - 1]; });
+        if (distinct) break;
+      }
+      var letters = ['A', 'B', 'C', 'D'];
+      var order = [0, 1, 2, 3].sort(function (a, b) { return mags[b] - mags[a]; });    // größte zuerst
+      var orderText = function (o) { return o.map(function (i) { return letters[i]; }).join(' > '); };
+      var correct = orderText(order);
+      var swap = function (o, i, j) { var c = o.slice(); var t = c[i]; c[i] = c[j]; c[j] = t; return c; };
+      var cands = rng.shuffle([order.slice().reverse(), swap(order, 0, 1), swap(order, 1, 2), swap(order, 2, 3), swap(order, 0, 3)]);
+      var wrongs = [];
+      cands.forEach(function (o) {
+        var t = orderText(o);
+        if (t !== correct && wrongs.indexOf(t) < 0 && wrongs.length < 3) wrongs.push(t);
+      });
+      var expl = 'Kraft auf q im Ursprung (Coulomb, vektoriell addiert), in Einheiten von ' + frac('Qq', '4πε<sub>0</sub>a²') + ': ' +
+        letters.map(function (L, i) { return '|F<sub>' + L + '</sub>| = ' + fmt(mags[i]); }).join(', ') + '. Also ' + correct + '.';
+      var res = makeMC(rng, 'In den vier Anordnungen A bis D sitzt jeweils eine positive Probeladung q im Ursprung (Raster mit Abstand a, Vakuum). ' +
+        'Die übrigen Ladungen sind Vielfache von Q > 0 (Werte und Orte in der Liste, Lage in der Abbildung). Ordnen Sie die Anordnungen nach dem Betrag der Gesamtkraft auf q, größte zuerst.',
+        correct, wrongs, expl);
+      // Ladungswerte zusätzlich als Text, damit die Abbildung klein bleiben kann
+      res.text += '<br>' + letters.map(function (L, i) {
+        return L + ': ' + panels[i].map(function (o) { return qMult(o.n) + ' bei (' + aText(o.x) + ', ' + aText(o.y) + ')'; }).join(', ');
+      }).join('; ');
+      res.figure = Fig.rankPanels(panels.map(function (cs) {
+        return { charges: cs.map(function (o) { return { x: o.x, y: o.y, Q: o.n, label: '' }; }).concat([{ x: 0, y: 0, Q: 1, label: '' }]) };
+      }));
+      res.data = { panels: panels };
+      return res;
+    }
+  };
+
+  // ---------- Ersatzschaltbild eines geschichteten Kondensators wählen (Portfoliotest WS 24/25) ----------
+  // Baum: Zahl = Teilkondensator, { s: [...] } = Reihe, { p: [...] } = parallel
+  var ESB_LAYOUTS = {
+    reihe2: { s: [1, 2] }, parallel2: { p: [1, 2] },
+    oben_voll: { s: [1, { p: [2, 3] }] }, unten_voll: { s: [{ p: [1, 2] }, 3] },
+    links_voll: { p: [1, { s: [2, 3] }] }, rechts_voll: { p: [{ s: [1, 2] }, 3] }
+  };
+  var ESB_3 = [{ s: [1, { p: [2, 3] }] }, { s: [{ p: [1, 2] }, 3] }, { p: [1, { s: [2, 3] }] }, { p: [{ s: [1, 2] }, 3] }, { s: [1, 2, 3] }, { p: [1, 2, 3] }];
+
+  // Baum als Formel: Reihe "C₁ – C₂", parallel "C₁ ∥ C₂"
+  function treeText(t) {
+    if (typeof t === 'number') return 'C<sub>' + t + '</sub>';
+    var parts = (t.s || t.p).map(function (x) { return typeof x === 'number' ? treeText(x) : '(' + treeText(x) + ')'; });
+    return parts.join(t.s ? ' in Reihe mit ' : ' ∥ ');
+  }
+
+  MC.ersatzschaltbild = {
+    title: 'Ersatzschaltbild eines geschichteten Kondensators (Abbildung)', cat: 'bild',
+    gen: function (rng) {
+      var layout = rng.pick(['reihe2', 'parallel2', 'oben_voll', 'unten_voll', 'links_voll', 'rechts_voll']);
+      var tree = ESB_LAYOUTS[layout];
+      var esb = function (t, extra) { return '<span class="esb">' + Fig.circuitTree(t) + '</span> ' + (extra || ''); };
+      var res;
+      var rule = 'Grenzfläche quer zum Feld (Feld geht durch die Grenzfläche): Reihenschaltung, D stetig. Grenzfläche entlang des Feldes: Parallelschaltung, E stetig. ';
+      if (layout === 'reihe2' || layout === 'parallel2') {
+        var opts = [
+          { t: { s: [1, 2] }, x: 'D' }, { t: { s: [1, 2] }, x: 'E' }, { t: { p: [1, 2] }, x: 'E' }, { t: { p: [1, 2] }, x: 'D' }
+        ];
+        var right = layout === 'reihe2' ? 0 : 2;
+        var html = opts.map(function (o) { return esb(o.t, 'stetig an der Grenzfläche: ' + o.x); });
+        res = makeMC(rng, 'Ein Plattenkondensator ist mit zwei Dielektrika gefüllt (siehe Abbildung). Welches Ersatzschaltbild gilt, und welche Feldgröße ist an der Grenzfläche zwischen ε<sub>1</sub> und ε<sub>2</sub> stetig?',
+          html[right], html.filter(function (h, i) { return i !== right; }),
+          rule + 'Hier: ' + (layout === 'reihe2' ? 'Schichten übereinander, Reihe, D stetig.' : 'Bereiche nebeneinander, parallel, E stetig.'));
+      } else {
+        var correctText = treeText(tree);
+        var others = rng.shuffle(ESB_3.filter(function (t) { return treeText(t) !== correctText; }));
+        // die "umgedrehte" Schaltung (Reihe und parallel vertauscht) soll immer dabei sein
+        var flipped = JSON.parse(JSON.stringify(tree).replace(/"s"/g, '"x"').replace(/"p"/g, '"s"').replace(/"x"/g, '"p"'));
+        others = [flipped].concat(others.filter(function (t) { return treeText(t) !== treeText(flipped); }));
+        res = makeMC(rng, 'Ein Plattenkondensator ist mit drei Dielektrika gefüllt (siehe Abbildung, Feld von oben nach unten). Welches Ersatzschaltbild beschreibt die Anordnung?',
+          esb(tree), others.slice(0, 3).map(function (t) { return esb(t); }),
+          rule + 'Hier: ' + correctText + '.');
+      }
+      res.figure = Fig.regionsCap(layout);
+      res.data = { layout: layout };
+      return res;
     }
   };
 
