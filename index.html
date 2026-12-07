@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GdE-Klausursimulator · Elektrostatik</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="brand">GdE-Klausursimulator <span class="sub">Elektrostatik bis 1.17</span></div>
+    <nav class="modes">
+      <button id="mode-exam" class="tab active" type="button">Klausurmodus</button>
+      <button id="mode-practice" class="tab" type="button">Übungsmodus</button>
+    </nav>
+    <div class="exam-controls" id="exam-controls">
+      <span class="seed">Seed <a id="seed-link" href="#"></a></span>
+      <span id="timer" class="timer">60:00</span>
+      <button id="btn-new" type="button">Neue Klausur</button>
+      <button id="btn-submit" type="button" class="primary">Abgeben</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="constants">
+      <strong>Konstanten:</strong>
+      ε<sub>0</sub> = 8,854·10<sup>−12</sup> As/(Vm) ·
+      1/(4πε<sub>0</sub>) = 8,988·10<sup>9</sup> Vm/As ·
+      e = 1,602·10<sup>−19</sup> As
+      <span class="input-help">Eingabe: Dezimalkomma oder Punkt, z. B. <code>2,25e-5</code> oder <code>2,25*10^-5</code>. Toleranz <span id="tol"></span>.</span>
+    </section>
+
+    <!-- Klausurmodus -->
+    <div id="exam-view">
+      <section id="result" class="result" hidden></section>
+      <section>
+        <h2>Teil A · Multiple Choice <span class="hint">(genau eine Antwort richtig)</span></h2>
+        <ol id="mc-list" class="task-list"></ol>
+      </section>
+      <section>
+        <h2>Teil B · Rechenaufgaben <span class="hint">(nur das Endergebnis zählt)</span></h2>
+        <ol id="calc-list" class="task-list"></ol>
+      </section>
+      <div class="bottom-actions">
+        <button id="btn-submit-bottom" type="button" class="primary">Abgeben</button>
+      </div>
+    </div>
+
+    <!-- Übungsmodus -->
+    <div id="practice-view" hidden>
+      <section class="practice-controls">
+        <label>Aufgabentyp
+          <select id="practice-type"></select>
+        </label>
+        <button id="btn-practice-new" type="button" class="primary">Neue Aufgabe</button>
+      </section>
+      <ol id="practice-list" class="task-list"></ol>
+    </div>
+  </main>
+
+  <!-- Klassische Scripts (keine ES-Module), damit es per Doppelklick über file:// läuft -->
+  <script src="js/config.js"></script>
+  <script src="js/rng.js"></script>
+  <script src="js/physics.js"></script>
+  <script src="js/grade.js"></script>
+  <script src="js/tasks.js"></script>
+  <script src="js/ui.js"></script>
+</body>
+</html>
