@@ -5,6 +5,7 @@ var Phys = require('../js/physics.js');
 var Grade = require('../js/grade.js');
 var Tasks = require('../js/tasks.js');
 var RNG = require('../js/rng.js');
+var History = require('../js/history.js');
 
 var TOL = 0.005;   // 0,5 % laut CLAUDE.md
 var passed = 0;
@@ -236,6 +237,7 @@ allIds.forEach(function (id) {
       var task = Tasks.generate(id, RNG.create(k * 31 + id.length));
       if (task.kind === 'mc') {
         if (new Set(task.options).size !== 4 || task.correctIndex < 0) throw new Error('MC nicht eindeutig');
+        if (task.figure && /NaN|undefined|Infinity/.test(task.figure)) throw new Error('MC-Abbildung enthält NaN/undefined');
       } else {
         task.fields.forEach(function (f) {
           if (!isFinite(f.answer) || f.answer === 0 || Math.abs(f.valueSI) > 1e15) throw new Error(f.key + ' = ' + f.answer);
@@ -256,6 +258,33 @@ if (typeProblems === 0) console.log('  ok      ' + allIds.length + ' Typen (' + 
 var e1 = JSON.stringify(Tasks.makeExam(12345));
 var e2 = JSON.stringify(Tasks.makeExam(12345));
 ok('gleicher Seed ergibt gleiche Klausur', e1 === e2);
+
+// ---------------------------------------------------------------------
+console.log('\nLernverlauf (history.js)');
+var stats = History.normalize({ exams: [], kinds: { faktor: 2 } });   // altes Format wird ergänzt
+ok('altes Format wird ergänzt', Array.isArray(stats.wrong) && typeof stats.types === 'object' && stats.kinds.faktor === 2);
+
+var tCalc = Tasks.fromSeed('coulomb', 777);
+var tMC = Tasks.fromSeed('faraday', 888);
+var resCalcWrong = Grade.gradeCalc(tCalc, tCalc.fields.map(function (f) { return String(f.answer * 7.3); }));
+var resCalcRight = Grade.gradeCalc(tCalc, tCalc.fields.map(function (f) { return String(f.answer); }));
+var resMCWrong = Grade.gradeMC(tMC, (tMC.correctIndex + 1) % 4);
+History.record(stats, tCalc, resCalcWrong, 'klausur');
+History.record(stats, tCalc, resCalcWrong, 'uebung');
+History.record(stats, tCalc, resCalcRight, 'uebung');
+History.record(stats, tMC, resMCWrong, 'klausur');
+ok('Treffer je Typ gezählt', stats.types.coulomb.wrong === 2 && stats.types.coulomb.right === 1 && stats.types.faraday.wrong === 1);
+ok('falsche Antworten gespeichert (neueste zuerst)', stats.wrong.length === 3 && stats.wrong[0].typeId === 'faraday' && stats.wrong[1].seed === 777);
+ok('Fehlerart gezählt (unbekannt ×2, mc ×1)', stats.kinds.unbekannt === 2 && stats.kinds.mc === 1, JSON.stringify(stats.kinds));
+ok('gespeicherter Seed erzeugt dieselbe Aufgabe', JSON.stringify(Tasks.fromSeed('coulomb', stats.wrong[1].seed)) === JSON.stringify(tCalc));
+var weak = History.weakTypes(stats);
+ok('Schwächen sortiert', weak.length === 2 && weak[0].typeId === 'coulomb', JSON.stringify(weak));
+var picked = {};
+var rngW = RNG.create(5);
+for (var w = 0; w < 200; w++) picked[History.pickWeakType(stats, rngW, ['coulomb', 'faraday'])] = true;
+ok('Fehlermodus zieht nur Typen mit Fehlern', picked.coulomb && picked.faraday && Object.keys(picked).length === 2);
+ok('ohne Fehler kein Typ', History.pickWeakType(History.normalize({}), rngW, ['coulomb']) === null);
+ok('letzter Fehler je Typ', History.lastWrong(stats, 'coulomb').mode === 'uebung' && History.lastWrong(stats, 'platte') === null);
 
 // ---------------------------------------------------------------------
 console.log('\n' + passed + ' bestanden, ' + failed + ' fehlgeschlagen');

@@ -3,6 +3,8 @@
 // Farben kommen aus style.css (Klassen .fig ...), damit der Dunkelmodus funktioniert.
 // Alle Eingaben in SI (m, As, V); Beschriftungen zeigen die Werte in der Einheit, die übergeben wird.
 
+var MathType = (typeof module !== 'undefined') ? require('./mathtype.js') : MathType;
+
 var Fig = (function () {
 
   // ---------- Text ----------
@@ -31,6 +33,7 @@ var Fig = (function () {
   function rich(s) {
     var out = '';
     var i = 0;
+    var state = MathType.newState();   // Variablen kursiv, Einheiten gerade (siehe mathtype.js)
     while (i < s.length) {
       if (s[i] === '_') {
         var sub;
@@ -47,7 +50,10 @@ var Fig = (function () {
       } else {
         var j = i;
         while (j < s.length && s[j] !== '_') j++;
-        out += esc(s.slice(i, j));
+        var parts = MathType.split(s.slice(i, j), state);
+        for (var k = 0; k < parts.length; k++) {
+          out += parts[k].italic ? '<tspan class="v">' + esc(parts[k].text) + '</tspan>' : esc(parts[k].text);
+        }
         i = j;
       }
     }
@@ -480,7 +486,235 @@ var Fig = (function () {
     return svg(w, h, body);
   }
 
+  // =====================================================================
+  //  Abbildungen für MC-Fragen (schematisch, mit Platzhaltern statt Zahlen)
+  // =====================================================================
+
+  // Ein Kondensator-Bild für "vorher/nachher".
+  // o: { gap (px), diel (bool), dielLabel, dimLabel, source: 'quelle' | 'abgeklemmt' | null, title, uLabel }
+  function capPanel(x, top, o) {
+    var width = 130, plate = 6;
+    var bottom = top + plate + o.gap;
+    var b = '';
+    if (o.title) b += text(x + width / 2, top - 12, o.title, 'middle', 'muted');
+    if (o.diel) b += rect(x, top + plate, width, o.gap, 'diel') + text(x + width / 2, top + plate + o.gap / 2 + 5, o.dielLabel || 'ε_r', 'middle');
+    b += rect(x, top, width, plate, 'plate') + rect(x, bottom, width, plate, 'plate');
+    // Zuleitungen links
+    var wx = x - 26;
+    b += line(x, top + 3, wx, top + 3) + line(x, bottom + 3, wx, bottom + 3);
+    var my = (top + bottom + plate) / 2;
+    if (o.source === 'quelle') {
+      // Spannungsquelle: langer dünner und kurzer dicker Strich
+      b += line(wx, top + 3, wx, my - 5) + line(wx, my + 5, wx, bottom + 3);
+      b += line(wx - 12, my - 5, wx + 12, my - 5) + '<line x1="' + (wx - 6) + '" y1="' + (my + 5) + '" x2="' + (wx + 6) + '" y2="' + (my + 5) + '" class="thick"/>';
+      if (o.uLabel) b += text(wx - 16, my + 5, o.uLabel, 'end');
+    } else if (o.source === 'abgeklemmt') {
+      // offene Anschlüsse
+      b += circle(wx - 3, top + 3, 3, 'hollow') + circle(wx - 3, bottom + 3, 3, 'hollow');
+      b += text(wx - 10, top + 8, '+Q', 'end') + text(wx - 10, bottom + 8, '−Q', 'end');
+    }
+    if (o.dimLabel) b += dim(x + width + 12, top + plate, x + width + 12, bottom, o.dimLabel, -6, 'start');
+    return { svg: b, bottom: bottom + plate };
+  }
+
+  // Zwei Kondensatoren nebeneinander mit Pfeil dazwischen
+  function capChange(left, right, note) {
+    var top = 34;
+    var l = capPanel(90, top, left);
+    var r = capPanel(430, top, right);   // rechts genug Platz für die Quelle des zweiten Kondensators
+    var h = Math.max(l.bottom, r.bottom);
+    var my = top + 3 + Math.min(left.gap, right.gap) / 2 + 3;
+    var body = l.svg + r.svg + arrow(262, my, 330, my);
+    if (note) body += text(320, h + 26, note, 'middle', 'muted');
+    return svg(640, h + (note ? 40 : 20), body);
+  }
+
+  // Abstand zweier Ladungen ändert sich: zwei Zeilen "vorher" und "nachher"
+  function chargesChange(rBefore, rAfter) {
+    var body = '';
+    function row(y, len, label, title) {
+      var x1 = 110, x2 = 110 + len;
+      return text(20, y + 5, title, 'start', 'muted') + charge(x1, y, 1, 'Q_1', 0, -18) + charge(x2, y, 1, 'Q_2', 0, -18) +
+        dim(x1, y + 24, x2, y + 24, label, -12);
+    }
+    body += row(40, rBefore.len, rBefore.label, 'vorher') + row(130, rAfter.len, rAfter.label, 'nachher');
+    return svg(Math.max(rBefore.len, rAfter.len) + 170, 180, body);
+  }
+
+  // Punktladung Q und Aufpunkt P im Abstand r, vorher und nachher
+  function pointChange(qBefore, rBefore, qAfter, rAfter, lenBefore, lenAfter) {
+    var body = '';
+    function row(y, len, qLabel, rLabel, title) {
+      return text(20, y + 5, title, 'start', 'muted') + charge(110, y, 1, qLabel, 0, -18) + point(110 + len, y, 'P', 8, -8) +
+        dim(110, y + 24, 110 + len, y + 24, rLabel, -12);
+    }
+    body += row(40, lenBefore, qBefore, rBefore, 'vorher') + row(130, lenAfter, qAfter, rAfter, 'nachher');
+    return svg(Math.max(lenBefore, lenAfter) + 170, 180, body);
+  }
+
+  // Linienladung im Querschnitt mit zwei Abständen
+  function lineChange(n) {
+    return concentric([
+      { r: 1, cls: 'dash', label: 'ρ', angle: 150 },
+      { r: n, cls: 'dash', label: n + 'ρ', angle: 20 }
+    ], {
+      maxPx: 95, side: 230,
+      center: function (cx, cy) { return circle(cx, cy, 5, 'pos') + text(cx + 10, cy + 18, 'λ', 'start'); },
+      notes: ['Querschnitt: lange Linienladung λ', 'senkrecht zur Bildebene']
+    });
+  }
+
+  // Geschichteter Kondensator: 'reihe' (Schichten übereinander) oder 'parallel' (nebeneinander)
+  // labels: Beschriftung der beiden Materialien; arrows: Feldlinien zeichnen
+  function layers(kind, label1, label2) {
+    var x0 = 70, width = 240, top = 30, plate = 7, gap = 100;
+    var bottom = top + plate + gap;
+    var body = '';
+    if (kind === 'reihe') {
+      body += rect(x0, top + plate, width, gap / 2, 'diel light') + rect(x0, top + plate + gap / 2, width, gap / 2, 'diel');
+      body += line(x0, top + plate + gap / 2, x0 + width, top + plate + gap / 2, 'boundary');
+      body += text(x0 + width + 10, top + plate + gap / 4 + 5, label1, 'start') + text(x0 + width + 10, top + plate + 3 * gap / 4 + 5, label2, 'start');
+    } else {
+      body += rect(x0, top + plate, width / 2, gap, 'diel light') + rect(x0 + width / 2, top + plate, width / 2, gap, 'diel');
+      body += line(x0 + width / 2, top + plate, x0 + width / 2, bottom, 'boundary');
+      body += text(x0 + width / 4, bottom + plate + 20, label1, 'middle') + text(x0 + 3 * width / 4, bottom + plate + 20, label2, 'middle');
+    }
+    // Feldlinien von oben (+) nach unten (−)
+    for (var i = 1; i <= 5; i++) {
+      var fx = x0 + i * width / 6;
+      body += arrow(fx, top + plate + 4, fx, bottom - 4, 'fieldline');
+    }
+    body += rect(x0, top, width, plate, 'plate') + rect(x0, bottom, width, plate, 'plate');
+    body += text(x0 - 10, top + 7, '+', 'end') + text(x0 - 10, bottom + 7, '−', 'end');
+    body += text(x0 + width / 2, top - 8, kind === 'reihe' ? 'Grenzfläche quer zum Feld' : 'Grenzfläche entlang des Feldes', 'middle', 'muted');
+    return svg(x0 + width + 110, bottom + plate + (kind === 'reihe' ? 16 : 34), body);
+  }
+
+  // Zwei Dielektrika nebeneinander mit Grenzfläche (Grenzflächenkraft)
+  function interfaceFig() {
+    var x0 = 40, top = 20, w = 300, h = 120;
+    var body = rect(x0, top, w / 2, h, 'diel') + rect(x0 + w / 2, top, w / 2, h, 'diel light');
+    body += line(x0 + w / 2, top, x0 + w / 2, top + h, 'boundary');
+    for (var i = 1; i <= 4; i++) {
+      var y = top + i * h / 5;
+      body += arrow(x0 + 10, y, x0 + w - 10, y, 'fieldline');
+    }
+    body += text(x0 + w / 4, top + h + 20, 'ε_1 (größer)', 'middle') + text(x0 + 3 * w / 4, top + h + 20, 'ε_2 (kleiner)', 'middle');
+    body += text(x0 + w / 2, top + h + 40, 'Grenzfläche: Kraft in welche Richtung?', 'middle', 'muted');
+    return svg(x0 + w + 40, top + h + 50, body);
+  }
+
+  // Faraday-Käfig: Metallkasten, Ladung außen, Punkt P innen
+  function faradayFig() {
+    var body = charge(50, 80, 1, 'Q', 0, -18);
+    body += rect(130, 25, 180, 110, 'box') + rect(140, 35, 160, 90, 'cavity');
+    body += point(220, 80, 'P', 8, -8) + text(220, 155, 'Metallkasten, ungeladen', 'middle', 'muted');
+    return svg(340, 165, body);
+  }
+
+  // Influenz: Punktladung und ungeladene Metallkugel
+  function influenzFig(positive) {
+    var body = charge(60, 70, positive ? 1 : -1, 'Q', 0, -18);
+    body += circle(230, 70, 45, 'metal') + text(230, 140, 'Metallkugel, ungeladen, isoliert', 'middle', 'muted');
+    return svg(330, 150, body);
+  }
+
+  // +Q und −Q mit Mittelpunkt M
+  function dipoleFig() {
+    var body = charge(60, 60, 1, '+Q', 0, -18) + charge(300, 60, -1, '−Q', 0, -18) + point(180, 60, 'M', 0, -12);
+    body += dim(60, 92, 300, 92, 'd', -12) + text(180, 125, 'φ(M) = 0', 'middle');
+    return svg(360, 135, body);
+  }
+
+  // geschlossene Hüllfläche, Ladung außerhalb
+  function gaussOutsideFig() {
+    var body = '<ellipse cx="150" cy="80" rx="100" ry="58" class="dash"/>' + text(150, 85, 'Hüllfläche A', 'middle', 'muted');
+    body += charge(320, 80, 1, 'Q', 0, -18);
+    return svg(370, 160, body);
+  }
+
+  // Punktladung in kugelförmiger Hüllfläche, Radius vergrößert
+  function gaussRadiusFig(n) {
+    return concentric([
+      { r: 1, cls: 'dash', label: 'R', angle: 140 },
+      { r: n, cls: 'dash', label: n + 'R', angle: 20 }
+    ], {
+      maxPx: 95, side: 200,
+      center: function (cx, cy) { return circle(cx, cy, 8, 'pos') + text(cx, cy + 4, '+', 'middle', 'sign small'); },
+      notes: ['Punktladung im Mittelpunkt', 'Hüllfläche: Radius R → ' + n + 'R']
+    });
+  }
+
+  // leitende Hohlkugel mit Ladung Q, Punkt P im Hohlraum
+  function hollowFig() {
+    return concentric([{ r: 1, cls: 'shell', label: '', angle: 0 }], {
+      maxPx: 80, side: 220,
+      center: function (cx, cy) { return point(cx - 25, cy + 15, 'P', 8, -8); },
+      notes: ['leitende Hohlkugel', 'Ladung Q auf der Hülle', 'innen keine Ladung']
+    });
+  }
+
+  // homogen geladene Kugel mit Radiuspfeil r innen
+  function sphereInsideFig() {
+    return concentric([{ r: 1, cls: 'rho', label: 'R', angle: 90 }, { r: 0.55, cls: 'dash', label: 'r', angle: 330 }], {
+      maxPx: 85, side: 220,
+      notes: ['homogene Raumladung ϱ', 'Aufpunkt innen: r < R']
+    });
+  }
+
+  // Äquipotentiallinien um eine Ladung, A und B auf derselben Linie
+  function equipotentialFig() {
+    var cx = 70, cy = 95;
+    var body = '';
+    var radii = [45, 85, 125];
+    for (var i = 0; i < radii.length; i++) {
+      body += '<path class="dash" d="M' + (cx + radii[i] * Math.cos(-1.1)).toFixed(1) + ',' + (cy + radii[i] * Math.sin(-1.1)).toFixed(1) +
+        ' A' + radii[i] + ',' + radii[i] + ' 0 0 1 ' + (cx + radii[i] * Math.cos(1.1)).toFixed(1) + ',' + (cy + radii[i] * Math.sin(1.1)).toFixed(1) + '"/>';
+    }
+    body += charge(cx, cy, 1, 'Q', 0, 30);
+    var a = -0.7, b = 0.6, r = 85;
+    body += point(cx + r * Math.cos(a), cy + r * Math.sin(a), 'A', 8, -6) + point(cx + r * Math.cos(b), cy + r * Math.sin(b), 'B', 8, 14);
+    body += text(cx + 140, cy + 5, 'φ = const', 'start', 'muted');
+    return svg(300, 195, body);
+  }
+
+  // Schaltbild: zwei Kondensatoren in Reihe oder parallel
+  function circuitFig(series, c1, c2) {
+    function capV(x, y, label) {     // senkrechter Kondensator bei (x, y), Leitung waagrecht
+      return line(x - 5, y - 16, x - 5, y + 16, 'thick') + line(x + 5, y - 16, x + 5, y + 16, 'thick') + text(x, y - 24, label, 'middle');
+    }
+    var body = '';
+    if (series) {
+      body += line(30, 70, 145, 70) + line(155, 70, 245, 70) + line(255, 70, 370, 70);
+      body += capV(150, 70, 'C_1 = ' + c1) + capV(250, 70, 'C_2 = ' + c2);
+      body += circle(30, 70, 4, 'hollow') + circle(370, 70, 4, 'hollow');
+      return svg(400, 110, body);
+    }
+    body += line(30, 90, 120, 90) + line(280, 90, 370, 90);
+    body += line(120, 50, 120, 130) + line(280, 50, 280, 130);
+    body += line(120, 50, 195, 50) + line(205, 50, 280, 50) + line(120, 130, 195, 130) + line(205, 130, 280, 130);
+    body += capV(200, 50, 'C_1 = ' + c1) + capV(200, 130, '');
+    body += text(200, 166, 'C_2 = ' + c2, 'middle');
+    body += circle(30, 90, 4, 'hollow') + circle(370, 90, 4, 'hollow');
+    return svg(400, 175, body);
+  }
+
+  // Elektron wird zwischen zwei Platten beschleunigt
+  function electronFig(uLabel) {
+    var body = rect(60, 20, 7, 110, 'plate') + rect(260, 20, 7, 110, 'plate');
+    body += text(63, 148, '−', 'middle') + text(263, 148, '+', 'middle');
+    body += charge(85, 75, -1, 'e', 0, -18) + arrow(100, 75, 170, 75);
+    body += text(165, 15, 'U = ' + uLabel, 'middle');
+    body += text(63, 165, 'Start (v = 0)', 'middle', 'muted');
+    return svg(330, 175, body);
+  }
+
   return {
+    capChange: capChange, chargesChange: chargesChange, pointChange: pointChange, lineChange: lineChange,
+    layers: layers, interfaceFig: interfaceFig, faradayFig: faradayFig, influenzFig: influenzFig,
+    dipoleFig: dipoleFig, gaussOutsideFig: gaussOutsideFig, gaussRadiusFig: gaussRadiusFig,
+    hollowFig: hollowFig, sphereInsideFig: sphereInsideFig, equipotentialFig: equipotentialFig,
+    circuitFig: circuitFig, electronFig: electronFig,
     coulomb: coulomb, feldPunkt: feldPunkt, superposition: superposition, platte: platte,
     energieKraft: energieKraft, gaussKugel: gaussKugel, gaussZylinder: gaussZylinder,
     potentialArbeit: potentialArbeit, linienSpannung: linienSpannung, schichtReihe: schichtReihe,

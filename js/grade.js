@@ -237,7 +237,7 @@ var Grade = (function () {
     // 5. nur Zehnerpotenz
     var n = matchesUpToPower(absRatio, 1, tol);
     if (n !== null && n !== 0) {
-      return { kind: 'zehnerpotenz', hint: 'Ziffern stimmen, aber ' + powerText(n) + ' daneben. Einheiten prüfen: cm → m (10<sup>−2</sup>), mm → m (10<sup>−3</sup>), cm² → m² (10<sup>−4</sup>), nAs, pF, kV/m …' + signText };
+      return { kind: 'zehnerpotenz', hint: 'Ziffern stimmen, aber ' + powerText(n) + ' daneben. Einheiten prüfen: <span class="nomath">cm → m (10<sup>−2</sup>), mm → m (10<sup>−3</sup>), cm² → m² (10<sup>−4</sup>), nAs, pF, kV/m …</span>' + signText };
     }
 
     // 6. Kehrwert: x · (1/x) = 1, entweder in SI gerechnet oder in der angezeigten Einheit.

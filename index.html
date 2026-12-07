@@ -13,6 +13,8 @@
     <nav class="modes">
       <button id="mode-exam" class="tab active" type="button">Klausurmodus</button>
       <button id="mode-practice" class="tab" type="button">Übungsmodus</button>
+      <button id="mode-errors" class="tab" type="button">Fehlermodus</button>
+      <button id="mode-weak" class="tab" type="button">Schwächen</button>
     </nav>
     <div class="exam-controls" id="exam-controls">
       <span class="seed">Seed <a id="seed-link" href="#"></a></span>
@@ -25,9 +27,9 @@
   <main>
     <section class="constants">
       <strong>Konstanten:</strong>
-      ε<sub>0</sub> = 8,854·10<sup>−12</sup> As/(Vm) ·
-      1/(4πε<sub>0</sub>) = 8,988·10<sup>9</sup> Vm/As ·
-      e = 1,602·10<sup>−19</sup> As
+      <span id="const-list">ε<sub>0</sub> = 8,854·10<sup>−12</sup> As/(Vm) ·
+      <span class="frac"><span class="num">1</span><span class="den">4πε<sub>0</sub></span></span> = 8,988·10<sup>9</sup> Vm/As ·
+      e = 1,602·10<sup>−19</sup> As</span>
       <span class="input-help">Eingabe: Dezimalkomma oder Punkt, z. B. <code>2,25e-5</code> oder <code>2,25*10^-5</code>. Toleranz <span id="tol"></span>.</span>
     </section>
 
@@ -57,6 +59,18 @@
       </section>
       <ol id="practice-list" class="task-list"></ol>
     </div>
+
+    <!-- Fehlermodus: Aufgaben zu den eigenen Schwächen -->
+    <div id="errors-view" hidden>
+      <section class="mode-intro">
+        <h2>Fehlermodus</h2>
+        <p class="muted">Hier kommen bevorzugt Aufgabentypen dran, bei denen du oft falsch lagst. Über jeder Aufgabe steht, welcher Fehler dir dort zuletzt passiert ist. Richtige Lösungen senken das Gewicht des Typs wieder.</p>
+      </section>
+      <ol id="errors-list" class="task-list"></ol>
+    </div>
+
+    <!-- Schwächen: gespeicherte Fehler und Statistik -->
+    <div id="weak-view" hidden></div>
   </main>
 
   <!-- Klassische Scripts (keine ES-Module), damit es per Doppelklick über file:// läuft -->
@@ -64,8 +78,10 @@
   <script src="js/rng.js"></script>
   <script src="js/physics.js"></script>
   <script src="js/grade.js"></script>
+  <script src="js/mathtype.js"></script>
   <script src="js/figures.js"></script>
   <script src="js/tasks.js"></script>
+  <script src="js/history.js"></script>
   <script src="js/ui.js"></script>
 </body>
 </html>

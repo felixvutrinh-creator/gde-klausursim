@@ -1,4 +1,4 @@
-// ui.js: Seite aufbauen, Timer, Abgabe, Auswertung, Übungsmodus.
+// ui.js: Seite aufbauen, Timer, Abgabe, Auswertung, Übungs- und Fehlermodus, Schwächen.
 // Läuft nur im Browser (nutzt document, localStorage).
 
 (function () {
@@ -20,16 +20,19 @@
     mc: 'MC falsch beantwortet'
   };
 
+  var MODE_LABELS = { klausur: 'Klausur', uebung: 'Übung', fehler: 'Fehlermodus' };
+
   var state = {
     mode: 'exam',
     exam: null,
     submitted: false,
     timerId: null,
-    endTime: 0
+    endTime: 0,
+    lastErrorType: null
   };
 
   // =====================================================================
-  //  URL-Hash: #seed=12345 (Klausur) oder #uebung (Übungsmodus)
+  //  URL-Hash: #seed=12345 (Klausur), #uebung, #fehler, #schwaechen
   // =====================================================================
 
   function readHash() {
@@ -50,7 +53,51 @@
   }
 
   // =====================================================================
-  //  Aufgaben-Karten rendern (gemeinsam für Klausur und Übung)
+  //  Formelsatz: Variablen kursiv (Regeln in mathtype.js)
+  // =====================================================================
+
+  // Diese Bereiche bleiben, wie sie sind (Einheiten neben Eingabefeldern, Knöpfe, Abbildungen …)
+  var SKIP_SELECTOR = '.optkey, .nomath, .unit, .preview, .mark, .task-head .num, .type, code, summary, button, i.v, sub, svg, input';
+
+  function typesetMath(root) {
+    if (!root) return;
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+    var nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    var mstate = MathType.newState();
+    for (var i = 0; i < nodes.length; i++) {
+      var node = nodes[i];
+      var parent = node.parentNode;
+      if (!parent || parent.closest(SKIP_SELECTOR)) continue;
+      if (parent.closest('sup')) {
+        // Exponent wie in 10<sup>−12</sup>: danach kann eine Einheit folgen
+        if (/\d/.test(node.nodeValue)) mstate.lastNumber = true;
+        continue;
+      }
+      var parts = MathType.split(node.nodeValue, mstate);
+      if (parts.length === 1 && !parts[0].italic) continue;
+      var frag = document.createDocumentFragment();
+      for (var k = 0; k < parts.length; k++) {
+        if (parts[k].italic) {
+          var el = document.createElement('i');
+          el.className = 'v';
+          el.textContent = parts[k].text;
+          frag.appendChild(el);
+        } else {
+          frag.appendChild(document.createTextNode(parts[k].text));
+        }
+      }
+      parent.replaceChild(frag, node);
+    }
+  }
+
+  function typesetAll(container, selector) {
+    var els = container.querySelectorAll(selector);
+    for (var i = 0; i < els.length; i++) typesetMath(els[i]);
+  }
+
+  // =====================================================================
+  //  Aufgaben-Karten rendern (gemeinsam für alle Modi)
   // =====================================================================
 
   // Abbildung der Aufgabe (SVG aus figures.js), falls vorhanden
@@ -65,11 +112,12 @@
     var html = '<div class="task-head"><span class="num">Aufgabe ' + number + '</span><span class="mark"></span></div>' +
       '<div class="task-text">' + task.text + '</div>' + figureHtml(task) + '<ul class="options">';
     for (var i = 0; i < task.options.length; i++) {
-      html += '<li><label><input type="radio" name="' + prefix + '" value="' + i + '"> <span>' +
-        String.fromCharCode(65 + i) + ') ' + task.options[i] + '</span></label></li>';
+      html += '<li><label><input type="radio" name="' + prefix + '" value="' + i + '"> <span><span class="optkey">' +
+        String.fromCharCode(65 + i) + ')</span> ' + task.options[i] + '</span></label></li>';
     }
     html += '</ul><div class="explain" hidden></div>';
     li.innerHTML = html;
+    typesetAll(li, '.task-text, .options label > span');
     return li;
   }
 
@@ -92,6 +140,7 @@
     }
     html += '</div><details class="solution" hidden><summary>Musterlösung</summary><ol></ol></details>';
     li.innerHTML = html;
+    typesetAll(li, '.task-text, .flabel');
 
     // Live-Vorschau: zeigt, wie die Eingabe gelesen wird
     var inputs = li.querySelectorAll('input');
@@ -99,6 +148,10 @@
       inputs[j].addEventListener('input', updatePreview);
     }
     return li;
+  }
+
+  function renderTask(task, number, prefix) {
+    return task.kind === 'mc' ? renderMC(task, number, prefix) : renderCalc(task, number);
   }
 
   function updatePreview(ev) {
@@ -134,8 +187,13 @@
     return checked ? Number(checked.value) : null;
   }
 
+  function gradeTask(li, task) {
+    return task.kind === 'mc' ? Grade.gradeMC(task, readMCChoice(li)) : Grade.gradeCalc(task, readCalcInputs(li));
+  }
+
   // Ergebnis in eine MC-Karte eintragen
   function showMCResult(li, task, res) {
+    li.classList.remove('ok', 'bad');
     li.classList.add(res.correct ? 'ok' : 'bad');
     li.querySelector('.mark').textContent = res.correct ? '✓ richtig' : (res.chosen === null ? '✗ nicht beantwortet' : '✗ falsch');
     var labels = li.querySelectorAll('.options label');
@@ -145,6 +203,7 @@
     }
     var ex = li.querySelector('.explain');
     ex.innerHTML = '<b>Erklärung:</b> ' + task.explanation;
+    typesetMath(ex);
     ex.hidden = false;
   }
 
@@ -168,11 +227,17 @@
         var html = '✗ richtig: ' + Grade.fmt(f.answer) + ' ' + f.unit;
         if (r.diag && r.diag.hint) html += '<span class="diag">Hinweis: ' + r.diag.hint + '</span>';
         fb.innerHTML = html;
+        typesetAll(fb, '.diag');
       }
       fb.hidden = false;
     }
     fillSolution(li, task);
     li.querySelector('details.solution').open = !res.correct;
+  }
+
+  function showResultIn(li, task, res) {
+    if (task.kind === 'mc') showMCResult(li, task, res);
+    else showCalcResult(li, task, res);
   }
 
   function fillSolution(li, task) {
@@ -183,6 +248,7 @@
       var item = document.createElement('li');
       item.innerHTML = task.steps[i];
       ol.appendChild(item);
+      typesetMath(item);
     }
     det.hidden = false;
   }
@@ -193,15 +259,16 @@
   }
 
   // =====================================================================
-  //  Statistik in localStorage (in try/catch: Seite muss auch ohne laufen)
+  //  Lernverlauf in localStorage (in try/catch: Seite muss auch ohne laufen)
   // =====================================================================
 
   function loadStats() {
+    var stats = null;
     try {
       var raw = localStorage.getItem(CONFIG.storageKey);
-      if (raw) return JSON.parse(raw);
+      if (raw) stats = JSON.parse(raw);
     } catch (e) { /* kein localStorage verfügbar */ }
-    return { exams: [], kinds: {} };
+    return History.normalize(stats);
   }
 
   function saveStats(stats) {
@@ -216,7 +283,16 @@
     } catch (e) { /* ignorieren */ }
   }
 
-  // Zählt die Fehlerarten einer Liste von Bewertungsergebnissen.
+  // Ergebnis einer Aufgabe speichern (pro Aufgabe nur einmal)
+  function recordResult(task, res, mode) {
+    if (task.recorded) return;
+    task.recorded = true;
+    var stats = loadStats();
+    History.record(stats, task, res, mode);
+    saveStats(stats);
+  }
+
+  // Zählt die Fehlerarten einer Liste von Bewertungsergebnissen (für die Auswertung einer Klausur).
   // Echte Fehler zählen pro Eingabefeld, "leer" nur einmal pro Aufgabe.
   function countKinds(results) {
     var counts = {};
@@ -241,18 +317,25 @@
     return counts;
   }
 
-  function addCounts(target, counts) {
-    for (var k in counts) target[k] = (target[k] || 0) + counts[k];
-  }
-
-  function countsTable(counts) {
+  // Tabelle mit Balken: counts = { schlüssel: Anzahl }, labels = Anzeigenamen
+  function barTable(counts, labels) {
     var keys = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; });
     if (keys.length === 0) return '<p class="muted">Keine Fehler.</p>';
-    var html = '<table>';
+    var max = counts[keys[0]];
+    var html = '<table class="bars">';
     for (var i = 0; i < keys.length; i++) {
-      html += '<tr><td>' + (KIND_LABELS[keys[i]] || keys[i]) + '</td><td><b>' + counts[keys[i]] + '×</b></td></tr>';
+      var pct = Math.round(100 * counts[keys[i]] / max);
+      html += '<tr><td>' + (labels[keys[i]] || keys[i]) + '</td><td class="barcell"><span class="bar" style="width:' + pct + '%"></span></td><td><b>' + counts[keys[i]] + '×</b></td></tr>';
     }
     return html + '</table>';
+  }
+
+  function formatDate(iso) {
+    try {
+      return new Date(iso).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    } catch (e) {
+      return iso;
+    }
   }
 
   // =====================================================================
@@ -318,38 +401,35 @@
     stopTimer();
 
     var exam = state.exam;
-    var mcItems = $('mc-list').children;
+    var tasks = exam.mc.concat(exam.calc);
+    var items = $('mc-list').children;
     var calcItems = $('calc-list').children;
     var results = [];
     var mcScore = 0;
     var calcScore = 0;
+    var stats = loadStats();
 
-    for (var i = 0; i < exam.mc.length; i++) {
-      var resMC = Grade.gradeMC(exam.mc[i], readMCChoice(mcItems[i]));
-      showMCResult(mcItems[i], exam.mc[i], resMC);
-      if (resMC.correct) mcScore++;
-      results.push(resMC);
-    }
-    for (var j = 0; j < exam.calc.length; j++) {
-      var resC = Grade.gradeCalc(exam.calc[j], readCalcInputs(calcItems[j]));
-      showCalcResult(calcItems[j], exam.calc[j], resC);
-      if (resC.correct) calcScore++;
-      results.push(resC);
+    for (var i = 0; i < tasks.length; i++) {
+      var li = i < exam.mc.length ? items[i] : calcItems[i - exam.mc.length];
+      var res = gradeTask(li, tasks[i]);
+      showResultIn(li, tasks[i], res);
+      if (res.correct) {
+        if (tasks[i].kind === 'mc') mcScore++;
+        else calcScore++;
+      }
+      results.push(res);
+      History.record(stats, tasks[i], res, 'klausur');
     }
     disableInputs($('exam-view'));
     $('btn-submit').disabled = true;
     $('btn-submit-bottom').disabled = true;
 
-    // Statistik aktualisieren
-    var counts = countKinds(results);
-    var stats = loadStats();
     var total = mcScore + calcScore;
-    var max = exam.mc.length + exam.calc.length;
+    var max = tasks.length;
     stats.exams.push({ date: new Date().toISOString(), seed: exam.seed, score: total, max: max });
-    addCounts(stats.kinds, counts);
     saveStats(stats);
 
-    showResult(total, max, mcScore, exam.mc.length, calcScore, exam.calc.length, counts, stats, timeUp);
+    showResult(total, max, mcScore, exam.mc.length, calcScore, exam.calc.length, countKinds(results), stats, timeUp);
   }
 
   function showResult(total, max, mcScore, mcMax, calcScore, calcMax, counts, stats, timeUp) {
@@ -363,25 +443,68 @@
       (timeUp ? '<p><b>Zeit abgelaufen, die Klausur wurde automatisch abgegeben.</b></p>' : '') +
       '<div class="score">' + total + ' / ' + max + ' Punkte (' + pct + ' %)</div>' +
       '<p>Multiple Choice: ' + mcScore + ' / ' + mcMax + ' · Rechenaufgaben: ' + calcScore + ' / ' + calcMax + '</p>' +
-      '<h3>Fehlerarten in dieser Klausur</h3>' + countsTable(counts) +
-      '<h3>Gesamtstatistik</h3>' +
-      '<p class="muted">' + stats.exams.length + ' Klausur(en) gespeichert, Durchschnitt ' + avg + ' %.</p>' +
-      countsTable(stats.kinds) +
-      '<p><button type="button" id="btn-reset-stats">Statistik zurücksetzen</button></p>';
+      '<h3>Fehlerarten in dieser Klausur</h3>' + barTable(counts, KIND_LABELS) +
+      '<p class="muted">' + stats.exams.length + ' Klausur(en) gespeichert, Durchschnitt ' + avg + ' %. ' +
+      'Alle falschen Antworten sind im Tab „Schwächen“ gespeichert.</p>' +
+      '<p class="row-actions"><button type="button" class="primary" id="btn-goto-weak">Schwächen ansehen</button>' +
+      '<button type="button" id="btn-goto-errors">Fehlermodus starten</button></p>';
     box.hidden = false;
-    $('btn-reset-stats').addEventListener('click', function () {
-      if (confirm('Gesamtstatistik wirklich löschen?')) {
-        resetStats();
-        this.disabled = true;
-        this.textContent = 'Statistik gelöscht';
-      }
-    });
+    $('btn-goto-weak').addEventListener('click', function () { setMode('weak'); });
+    $('btn-goto-errors').addEventListener('click', function () { setMode('errors'); });
     window.scrollTo(0, 0);
   }
 
   // =====================================================================
-  //  Übungsmodus
+  //  Einzelaufgabe mit Prüfen / Lösungsweg / Weiter (Übungs- und Fehlermodus)
   // =====================================================================
+
+  // opts: { mode: 'uebung' | 'fehler', heading, banner (HTML), onNext }
+  function showSingle(list, task, opts) {
+    list.innerHTML = '';
+    var li = renderTask(task, 1, 'single');
+    li.querySelector('.num').textContent = opts.heading || 'Übungsaufgabe';
+    if (opts.banner) {
+      var b = document.createElement('div');
+      b.className = 'banner';
+      b.innerHTML = opts.banner;
+      typesetMath(b);
+      li.insertBefore(b, li.children[1]);
+    }
+
+    var actions = document.createElement('div');
+    actions.className = 'task-actions';
+    actions.innerHTML = '<button type="button" class="primary btn-check">Prüfen</button>' +
+      (task.kind === 'calc' ? '<button type="button" class="btn-solution">Lösungsweg anzeigen</button>' : '') +
+      '<button type="button" class="btn-next">' + (opts.nextLabel || 'Neue Aufgabe') + '</button>';
+    li.appendChild(actions);
+    list.appendChild(li);
+
+    actions.querySelector('.btn-check').addEventListener('click', function () {
+      var res = gradeTask(li, task);
+      showResultIn(li, task, res);
+      if (task.kind === 'mc') {
+        disableInputs(li);
+        this.disabled = true;
+      } else {
+        li.querySelector('details.solution').open = false;   // Lösungsweg nur auf Knopfdruck
+      }
+      recordResult(task, res, opts.mode);   // nur der erste Versuch zählt
+    });
+
+    var solBtn = actions.querySelector('.btn-solution');
+    if (solBtn) {
+      solBtn.addEventListener('click', function () {
+        fillSolution(li, task);
+        li.querySelector('details.solution').open = true;
+      });
+    }
+    actions.querySelector('.btn-next').addEventListener('click', opts.onNext);
+
+    var first = li.querySelector('input[type=text]');
+    if (first) first.focus({ preventScroll: true });
+  }
+
+  // ---------- Übungsmodus ----------
 
   function fillPracticeSelect() {
     var sel = $('practice-type');
@@ -394,74 +517,194 @@
   }
 
   function newPracticeTask() {
-    var typeId = $('practice-type').value;
-    var task = Tasks.generate(typeId, RNG.create(RNG.newSeed()));
-    var list = $('practice-list');
-    list.innerHTML = '';
-    var li = task.kind === 'mc' ? renderMC(task, 1, 'practice') : renderCalc(task, 1);
-    li.querySelector('.num').textContent = 'Übungsaufgabe';
+    var task = Tasks.fromSeed($('practice-type').value, RNG.newSeed());
+    showSingle($('practice-list'), task, { mode: 'uebung', onNext: newPracticeTask });
+  }
 
-    // Knöpfe: Prüfen, Lösungsweg anzeigen, Neue Aufgabe
-    var actions = document.createElement('div');
-    actions.className = 'task-actions';
-    actions.innerHTML = '<button type="button" class="primary btn-check">Prüfen</button>' +
-      (task.kind === 'calc' ? '<button type="button" class="btn-solution">Lösungsweg anzeigen</button>' : '') +
-      '<button type="button" class="btn-next">Neue Aufgabe</button>';
-    li.appendChild(actions);
-    list.appendChild(li);
+  // Eine bestimmte Aufgabe im Übungsmodus öffnen (z. B. aus der Fehlerliste)
+  function openInPractice(task, banner) {
+    setMode('practice', true);
+    $('practice-type').value = task.typeId;
+    showSingle($('practice-list'), task, { mode: 'uebung', heading: 'Wiederholung', banner: banner, onNext: newPracticeTask });
+    window.scrollTo(0, 0);
+  }
 
-    actions.querySelector('.btn-check').addEventListener('click', function () {
-      var res;
-      if (task.kind === 'mc') {
-        res = Grade.gradeMC(task, readMCChoice(li));
-        showMCResult(li, task, res);
-        disableInputs(li);
-        this.disabled = true;
-      } else {
-        res = Grade.gradeCalc(task, readCalcInputs(li));
-        showCalcResult(li, task, res);
-        li.querySelector('details.solution').open = false;   // Lösungsweg nur auf Knopfdruck
-      }
-      // Fehler auch im Übungsmodus in die Gesamtstatistik zählen
-      var stats = loadStats();
-      addCounts(stats.kinds, countKinds([res]));
-      saveStats(stats);
-    });
+  // ---------- Fehlermodus ----------
 
-    var solBtn = actions.querySelector('.btn-solution');
-    if (solBtn) {
-      solBtn.addEventListener('click', function () {
-        fillSolution(li, task);
-        li.querySelector('details.solution').open = true;
-      });
+  function nextErrorTask() {
+    var stats = loadStats();
+    var ids = Object.keys(Tasks.CALC).concat(Object.keys(Tasks.MC));
+    var rng = RNG.create(RNG.newSeed());
+    var typeId = History.pickWeakType(stats, rng, ids);
+    var list = $('errors-list');
+    if (!typeId) {
+      list.innerHTML = '<li class="task"><p>Noch keine Fehler gespeichert. Schreib eine Klausur oder übe im Übungsmodus; ' +
+        'jede falsche Antwort landet automatisch hier.</p></li>';
+      return;
     }
-    actions.querySelector('.btn-next').addEventListener('click', newPracticeTask);
+    // möglichst nicht zweimal hintereinander derselbe Typ
+    for (var tries = 0; tries < 5 && typeId === state.lastErrorType && History.weakTypes(stats).length > 1; tries++) {
+      typeId = History.pickWeakType(stats, rng, ids);
+    }
+    state.lastErrorType = typeId;
 
-    var first = li.querySelector('input');
-    if (first && task.kind === 'calc') first.focus();
+    var t = stats.types[typeId];
+    var last = History.lastWrong(stats, typeId);
+    var banner = '<b>Schwäche: ' + Tasks.titleOf(typeId) + '</b> · bisher ' + t.wrong + '× falsch, ' + t.right + '× richtig';
+    if (last) {
+      var kinds = last.kinds.map(function (k) { return KIND_LABELS[k] || k; }).join(', ');
+      banner += '<br>Zuletzt (' + formatDate(last.date) + '): ' + kinds;
+      var hint = '';
+      for (var i = 0; i < last.items.length; i++) if (last.items[i].hint) { hint = last.items[i].hint; break; }
+      if (hint) banner += '<br><span class="muted">' + hint + '</span>';
+    }
+    var task = Tasks.fromSeed(typeId, RNG.newSeed());
+    showSingle(list, task, { mode: 'fehler', heading: 'Fehlermodus', banner: banner, onNext: nextErrorTask, nextLabel: 'Nächste Aufgabe' });
+  }
+
+  // =====================================================================
+  //  Schwächen-Übersicht
+  // =====================================================================
+
+  var WRONG_SHOWN = 40;   // so viele falsche Antworten werden zunächst angezeigt
+
+  function renderWeak(showAll) {
+    var stats = loadStats();
+    var view = $('weak-view');
+    var avg = 0;
+    for (var i = 0; i < stats.exams.length; i++) avg += stats.exams[i].score / stats.exams[i].max;
+    avg = stats.exams.length ? Math.round(100 * avg / stats.exams.length) : 0;
+
+    var html = '<section class="mode-intro"><h2>Schwächen</h2>' +
+      '<p class="muted">' + stats.exams.length + ' Klausur(en)' + (stats.exams.length ? ', Durchschnitt ' + avg + ' %' : '') +
+      ' · ' + stats.wrong.length + ' falsche Antwort(en) gespeichert (Klausur, Übung und Fehlermodus).</p>' +
+      '<p class="row-actions"><button type="button" class="primary" data-act="errors">Fehlermodus starten</button>' +
+      '<button type="button" data-act="reset">Verlauf löschen</button></p></section>';
+
+    // Fehlerarten
+    html += '<section class="panel"><h3>Fehlerarten</h3>' + barTable(stats.kinds, KIND_LABELS) + '</section>';
+
+    // Aufgabentypen, schwächste zuerst
+    var weak = History.weakTypes(stats);
+    html += '<section class="panel"><h3>Aufgabentypen mit Fehlern</h3>';
+    if (weak.length === 0) {
+      html += '<p class="muted">Noch keine Fehler.</p>';
+    } else {
+      html += '<table class="types"><tr><th>Aufgabentyp</th><th>richtig</th><th>falsch</th><th>Quote</th><th></th></tr>';
+      for (var w = 0; w < weak.length; w++) {
+        var x = weak[w];
+        var quote = Math.round(100 * x.right / (x.right + x.wrong));
+        html += '<tr><td>' + Tasks.titleOf(x.typeId) + '</td><td>' + x.right + '</td><td>' + x.wrong + '</td>' +
+          '<td class="barcell"><span class="bar quote" style="width:' + quote + '%"></span> ' + quote + ' %</td>' +
+          '<td><button type="button" data-act="similar" data-type="' + x.typeId + '">Üben</button></td></tr>';
+      }
+      html += '</table>';
+    }
+    html += '</section>';
+
+    // Liste der falschen Antworten
+    html += '<section class="panel"><h3>Falsche Antworten</h3>';
+    if (stats.wrong.length === 0) html += '<p class="muted">Noch keine.</p>';
+    html += '<ol class="wrong-list">';
+    var n = showAll ? stats.wrong.length : Math.min(WRONG_SHOWN, stats.wrong.length);
+    for (var k = 0; k < n; k++) html += wrongItemHtml(stats.wrong[k], k);
+    html += '</ol>';
+    if (n < stats.wrong.length) html += '<p><button type="button" data-act="all">Alle ' + stats.wrong.length + ' anzeigen</button></p>';
+    html += '</section>';
+
+    view.innerHTML = html;
+    typesetAll(view, '.wi-items');
+  }
+
+  function wrongItemHtml(entry, index) {
+    var kinds = entry.kinds.map(function (k) { return '<span class="tag">' + (KIND_LABELS[k] || k) + '</span>'; }).join(' ');
+    var html = '<li class="wrong-item"><div class="wi-head"><b>' + Tasks.titleOf(entry.typeId) + '</b>' +
+      '<span class="muted"> · ' + formatDate(entry.date) + ' · ' + (MODE_LABELS[entry.mode] || entry.mode) + '</span> ' + kinds + '</div>' +
+      '<ul class="wi-items">';
+    for (var i = 0; i < entry.items.length; i++) {
+      var it = entry.items[i];
+      if (it.kind === 'mc' || it.kind === 'leer' && it.label === 'Antwort') {
+        html += '<li>Deine Antwort: ' + it.user + '<br>Richtig: ' + it.correct + '</li>';
+      } else {
+        html += '<li>' + it.label + ': deine Eingabe <code>' + escapeHtml(it.user || '(leer)') + '</code> ' + it.unit +
+          ', richtig <b>' + Grade.fmt(it.correct) + ' ' + it.unit + '</b>' +
+          (it.hint ? '<br><span class="muted">' + it.hint + '</span>' : '') + '</li>';
+      }
+    }
+    html += '</ul><div class="row-actions">' +
+      (entry.seed ? '<button type="button" data-act="view" data-i="' + index + '">Aufgabe nochmal rechnen</button>' : '') +
+      '<button type="button" data-act="similar" data-type="' + entry.typeId + '">Ähnliche Aufgabe üben</button></div></li>';
+    return html;
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  // Klicks in der Schwächen-Ansicht (ein Listener für alle Knöpfe)
+  function onWeakClick(ev) {
+    var btn = ev.target.closest('button[data-act]');
+    if (!btn) return;
+    var act = btn.getAttribute('data-act');
+    if (act === 'errors') {
+      setMode('errors');
+    } else if (act === 'reset') {
+      if (confirm('Gesamten Lernverlauf (Klausurergebnisse und gespeicherte Fehler) wirklich löschen?')) {
+        resetStats();
+        renderWeak(false);
+      }
+    } else if (act === 'all') {
+      renderWeak(true);
+    } else if (act === 'similar') {
+      setMode('practice', true);
+      $('practice-type').value = btn.getAttribute('data-type');
+      newPracticeTask();
+      window.scrollTo(0, 0);
+    } else if (act === 'view') {
+      var entry = loadStats().wrong[Number(btn.getAttribute('data-i'))];
+      var task = Tasks.fromSeed(entry.typeId, entry.seed);
+      var banner = 'Dieselbe Aufgabe, die du am ' + formatDate(entry.date) + ' falsch hattest. Versuch es nochmal.';
+      openInPractice(task, banner);
+    }
   }
 
   // =====================================================================
   //  Moduswechsel und Start
   // =====================================================================
 
-  function setMode(mode) {
+  var MODES = {
+    exam: { tab: 'mode-exam', view: 'exam-view' },
+    practice: { tab: 'mode-practice', view: 'practice-view' },
+    errors: { tab: 'mode-errors', view: 'errors-view' },
+    weak: { tab: 'mode-weak', view: 'weak-view' }
+  };
+
+  // keepContent: im Übungsmodus keine neue Zufallsaufgabe erzeugen (weil gleich eine bestimmte kommt)
+  function setMode(mode, keepContent) {
     state.mode = mode;
-    $('mode-exam').classList.toggle('active', mode === 'exam');
-    $('mode-practice').classList.toggle('active', mode === 'practice');
-    $('exam-view').hidden = (mode !== 'exam');
-    $('exam-controls').hidden = (mode !== 'exam');
-    $('practice-view').hidden = (mode !== 'practice');
-    if (mode === 'practice') {
-      setHash('uebung');
-      if ($('practice-list').children.length === 0) newPracticeTask();
-    } else {
-      setHash('seed=' + state.exam.seed);
+    for (var m in MODES) {
+      $(MODES[m].tab).classList.toggle('active', m === mode);
+      $(MODES[m].view).hidden = (m !== mode);
     }
+    $('exam-controls').hidden = (mode !== 'exam');
+    if (mode === 'exam') {
+      setHash('seed=' + state.exam.seed);
+    } else if (mode === 'practice') {
+      setHash('uebung');
+      if (!keepContent && $('practice-list').children.length === 0) newPracticeTask();
+    } else if (mode === 'errors') {
+      setHash('fehler');
+      nextErrorTask();
+    } else if (mode === 'weak') {
+      setHash('schwaechen');
+      renderWeak(false);
+    }
+    window.scrollTo(0, 0);
   }
 
   function init() {
     $('tol').textContent = Math.round(CONFIG.relTol * 100) + ' %';
+    typesetMath($('const-list'));      // Konstantenzeile kursiv setzen wie die Aufgaben
     fillPracticeSelect();
 
     var params = readHash();
@@ -469,6 +712,8 @@
     if (!(seed > 0)) seed = RNG.newSeed();
     startExam(seed);
     if ('uebung' in params) setMode('practice');
+    if ('fehler' in params) setMode('errors');
+    if ('schwaechen' in params) setMode('weak');
 
     $('btn-submit').addEventListener('click', function () { submitExam(false); });
     $('btn-submit-bottom').addEventListener('click', function () { submitExam(false); });
@@ -478,8 +723,11 @@
     });
     $('mode-exam').addEventListener('click', function () { setMode('exam'); });
     $('mode-practice').addEventListener('click', function () { setMode('practice'); });
+    $('mode-errors').addEventListener('click', function () { setMode('errors'); });
+    $('mode-weak').addEventListener('click', function () { setMode('weak'); });
     $('btn-practice-new').addEventListener('click', newPracticeTask);
     $('practice-type').addEventListener('change', newPracticeTask);
+    $('weak-view').addEventListener('click', onWeakClick);
 
     // Seed-Link: dieselbe Klausur neu starten
     $('seed-link').addEventListener('click', function (ev) {

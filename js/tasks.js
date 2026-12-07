@@ -949,7 +949,9 @@ var Tasks = (function () {
       var wrongs = bigger
         ? [factorText(1, n), factorText(n, 1), factorText(n * n, 1)]
         : [factorText(n, 1), factorText(1, n), factorText(1, n * n)];
-      return makeMC(rng, text, correct, wrongs, 'F ∝ ' + frac('1', 'r²') + ': Faktor ' + n + ' im Abstand ergibt Faktor ' + (n * n) + ' in der Kraft (umgekehrt).');
+      var q = makeMC(rng, text, correct, wrongs, 'F ∝ ' + frac('1', 'r²') + ': Faktor ' + n + ' im Abstand ergibt Faktor ' + (n * n) + ' in der Kraft (umgekehrt).');
+      q.figure = Fig.chargesChange({ len: bigger ? 60 : 60 * n, label: bigger ? 'r' : n + 'r' }, { len: bigger ? 60 * n : 60, label: bigger ? n + 'r' : 'r' });
+      return q;
     }
   };
 
@@ -958,8 +960,10 @@ var Tasks = (function () {
     gen: function (rng) {
       var n = rng.pick([2, 3, 4, 5]);
       var text = 'Der Plattenabstand eines Plattenkondensators wird auf das ' + n + '-fache vergrößert. Wie ändert sich die Kapazität?';
-      return makeMC(rng, text, factorText(1, n), [factorText(n, 1), factorText(1, n * n), factorText(1, 1)],
+      var q = makeMC(rng, text, factorText(1, n), [factorText(n, 1), factorText(1, n * n), factorText(1, 1)],
         'C = ' + frac('εA', 'd') + ' ⇒ C ∝ ' + frac('1', 'd') + '.');
+      q.figure = Fig.capChange({ gap: 24, dimLabel: 'd', title: 'vorher' }, { gap: 24 * n, dimLabel: n + 'd', title: 'nachher' });
+      return q;
     }
   };
 
@@ -970,8 +974,10 @@ var Tasks = (function () {
       var n = rng.pick([2, 3, 4, 5]);
       var text = 'Ein geladener Plattenkondensator wird von der Quelle getrennt (abgeklemmt). Danach wird der Plattenabstand auf das ' + n +
         '-fache vergrößert. Wie ändert sich die gespeicherte Energie?';
-      return makeMC(rng, text, factorText(n, 1), [factorText(1, n), factorText(n * n, 1), factorText(1, 1)],
+      var q = makeMC(rng, text, factorText(n, 1), [factorText(1, n), factorText(n * n, 1), factorText(1, 1)],
         'Q bleibt fest, C sinkt auf ' + frac('1', n) + '. W = ' + frac('Q²', '2C') + ' ⇒ W wird ' + n + '-mal so groß. Die Differenz ist die beim Auseinanderziehen hineingesteckte Arbeit.');
+      q.figure = Fig.capChange({ gap: 24, dimLabel: 'd', source: 'abgeklemmt', title: 'vorher' }, { gap: 24 * n, dimLabel: n + 'd', source: 'abgeklemmt', title: 'nachher' }, 'von der Quelle getrennt: Q bleibt fest');
+      return q;
     }
   };
 
@@ -979,9 +985,11 @@ var Tasks = (function () {
   MC.faraday = {
     title: 'Faraday-Käfig',
     gen: function (rng) {
-      return makeMC(rng, 'Ein geschlossener, ungeladener Metallkasten steht im Feld einer äußeren Punktladung. Wie groß ist die Feldstärke im (ladungsfreien) Hohlraum im Inneren?',
+      var q = makeMC(rng, 'Ein geschlossener, ungeladener Metallkasten steht im Feld einer äußeren Punktladung. Wie groß ist die Feldstärke im (ladungsfreien) Hohlraum im Inneren?',
         'E = 0', ['E ist genauso groß wie ohne Kasten', 'E ist halb so groß wie ohne Kasten', 'E ≠ 0, aber nur parallel zu den Wänden'],
         'Influenz: Die Ladungen im Metall verschieben sich so, dass das Feld im Leiter und im ladungsfreien Hohlraum verschwindet (Faraday-Käfig).');
+      q.figure = Fig.faradayFig();
+      return q;
     }
   };
 
@@ -989,18 +997,22 @@ var Tasks = (function () {
     title: 'Influenz',
     gen: function (rng) {
       var sign = rng.pick(['positive', 'negative']);
-      return makeMC(rng, 'Eine ungeladene, isoliert aufgestellte Metallkugel wird in die Nähe einer ' + sign + 'n Punktladung gebracht. Was passiert?',
+      var q = makeMC(rng, 'Eine ungeladene, isoliert aufgestellte Metallkugel wird in die Nähe einer ' + sign + 'n Punktladung gebracht. Was passiert?',
         'Die Kugel wird angezogen.', ['Die Kugel wird abgestoßen.', 'Es wirkt keine Kraft, da die Kugel ungeladen ist.', 'Die Kugel wird nur angezogen, wenn sie geerdet ist.'],
         'Influenz: Auf der zugewandten Seite sammelt sich Ladung mit entgegengesetztem Vorzeichen. Sie ist näher an der Punktladung, daher überwiegt die Anziehung (unabhängig vom Vorzeichen der Punktladung).');
+      q.figure = Fig.influenzFig(sign === 'positive');
+      return q;
     }
   };
 
   MC.phi_null = {
     title: 'φ = 0 heißt nicht E = 0',
     gen: function (rng) {
-      return makeMC(rng, 'Zwei Punktladungen +Q und −Q haben den Abstand d. Im Mittelpunkt zwischen ihnen ist das Potential φ = 0 (Bezug φ(∞) = 0). Was gilt dort für die Feldstärke?',
+      var q = makeMC(rng, 'Zwei Punktladungen +Q und −Q haben den Abstand d. Im Mittelpunkt zwischen ihnen ist das Potential φ = 0 (Bezug φ(∞) = 0). Was gilt dort für die Feldstärke?',
         'E ≠ 0, E zeigt von +Q nach −Q', ['E = 0, weil φ = 0 ist', 'E = 0, weil sich die beiden Felder aufheben', 'E ≠ 0, E zeigt von −Q nach +Q'],
         'Aus φ = 0 folgt nichts über E (E hängt von der Änderung von φ ab). Beide Teilfelder zeigen in der Mitte von +Q weg und auf −Q zu, sie addieren sich.');
+      q.figure = Fig.dipoleFig();
+      return q;
     }
   };
 
@@ -1008,9 +1020,11 @@ var Tasks = (function () {
   MC.schicht_reihe_stetig = {
     title: 'Grenzfläche quer zum Feld',
     gen: function (rng) {
-      return makeMC(rng, 'In einem Plattenkondensator liegen zwei Dielektrika als Schichten übereinander, das Feld geht senkrecht DURCH die Grenzfläche (Schichtung in Reihe, keine freie Flächenladung). Welche Größe ist an der Grenzfläche stetig?',
+      var q = makeMC(rng, 'In einem Plattenkondensator liegen zwei Dielektrika als Schichten übereinander, das Feld geht senkrecht DURCH die Grenzfläche (Schichtung in Reihe, keine freie Flächenladung). Welche Größe ist an der Grenzfläche stetig?',
         'die Verschiebungsdichte D', ['die Feldstärke E', 'sowohl E als auch D', 'weder E noch D'],
         'Normalkomponente von D ist stetig (Gauß). Dann gilt E = D/ε, im Material mit größerem ε ist E kleiner.');
+      q.figure = Fig.layers('reihe', 'ε_1', 'ε_2');
+      return q;
     }
   };
 
@@ -1051,10 +1065,12 @@ var Tasks = (function () {
     title: 'Energie an der Quelle, Abstand ändern',
     gen: function (rng) {
       var n = rng.pick([2, 3, 4, 5]);
-      return factorMC(rng, 'Ein Plattenkondensator bleibt an einer Spannungsquelle angeschlossen. Der Plattenabstand wird auf das ' + n +
+      var q = factorMC(rng, 'Ein Plattenkondensator bleibt an einer Spannungsquelle angeschlossen. Der Plattenabstand wird auf das ' + n +
         '-fache vergrößert. Wie ändert sich die gespeicherte Energie?',
         [1, n], [[n, 1], [1, n * n], [1, 1], [n * n, 1]],
         'U bleibt fest, C sinkt auf ' + frac('1', n) + '. W = ½CU² ⇒ W sinkt auf ' + frac('1', n) + '.');
+      q.figure = Fig.capChange({ gap: 24, dimLabel: 'd', source: 'quelle', uLabel: 'U', title: 'vorher' }, { gap: 24 * n, dimLabel: n + 'd', source: 'quelle', uLabel: 'U', title: 'nachher' }, 'an der Quelle: U bleibt fest');
+      return q;
     }
   };
 
@@ -1063,10 +1079,12 @@ var Tasks = (function () {
     gen: function (rng) {
       var a = rng.pick([2, 3, 4]);
       var b = rng.pick([2, 3]);
-      return factorMC(rng, 'Die Ladung einer Punktladung wird ' + a + '-mal so groß, gleichzeitig wird der Abstand zum Aufpunkt ' + b +
+      var q = factorMC(rng, 'Die Ladung einer Punktladung wird ' + a + '-mal so groß, gleichzeitig wird der Abstand zum Aufpunkt ' + b +
         '-mal so groß. Wie ändert sich der Betrag der Feldstärke im Aufpunkt?',
         [a, b * b], [[a, b], [a * b * b, 1], [b * b, a], [a * a, b], [a, b * b * b]],
         'E = ' + frac('Q', '4πεr²') + ' ⇒ E ∝ ' + frac('Q', 'r²') + ', also Faktor ' + frac(a, b * b) + '.');
+      q.figure = Fig.pointChange('Q', 'r', a + 'Q', b + 'r', 70, 70 * b);
+      return q;
     }
   };
 
@@ -1074,9 +1092,11 @@ var Tasks = (function () {
     title: 'Feld einer Linienladung, Abstand ändern',
     gen: function (rng) {
       var n = rng.pick([2, 3, 4, 5]);
-      return factorMC(rng, 'Der Abstand zu einer langen Linienladung wird auf das ' + n + '-fache vergrößert. Wie ändert sich der Betrag der Feldstärke?',
+      var q = factorMC(rng, 'Der Abstand zu einer langen Linienladung wird auf das ' + n + '-fache vergrößert. Wie ändert sich der Betrag der Feldstärke?',
         [1, n], [[1, n * n], [n, 1], [1, 1]],
         'Gauß mit Zylindermantel 2πρl: E = ' + frac('λ', '2περ') + ' ⇒ E ∝ ' + frac('1', 'ρ') + ' (nicht ' + frac('1', 'ρ²') + ' wie bei der Punktladung).');
+      q.figure = Fig.lineChange(n);
+      return q;
     }
   };
 
@@ -1084,10 +1104,12 @@ var Tasks = (function () {
     title: 'Dielektrikum einschieben, abgeklemmt: Spannung',
     gen: function (rng) {
       var e = rng.pick([2, 3, 4, 5, 6]);
-      return factorMC(rng, 'Ein geladener Luft-Plattenkondensator ist von der Quelle getrennt. Er wird vollständig mit einem Dielektrikum (ε<sub>r</sub> = ' + e +
+      var q = factorMC(rng, 'Ein geladener Luft-Plattenkondensator ist von der Quelle getrennt. Er wird vollständig mit einem Dielektrikum (ε<sub>r</sub> = ' + e +
         ') gefüllt. Wie ändert sich die Spannung zwischen den Platten?',
         [1, e], [[e, 1], [1, 1], [1, e * e]],
         'Q bleibt fest, C wird ' + e + '-mal so groß. U = ' + frac('Q', 'C') + ' sinkt auf ' + frac('1', e) + '.');
+      q.figure = Fig.capChange({ gap: 50, source: 'abgeklemmt', title: 'Luft' }, { gap: 50, diel: true, dielLabel: 'ε_r = ' + e, source: 'abgeklemmt', title: 'gefüllt' }, 'von der Quelle getrennt: Q bleibt fest');
+      return q;
     }
   };
 
@@ -1095,10 +1117,12 @@ var Tasks = (function () {
     title: 'Dielektrikum einschieben, an der Quelle: Ladung',
     gen: function (rng) {
       var e = rng.pick([2, 3, 4, 5, 6]);
-      return factorMC(rng, 'Ein Luft-Plattenkondensator bleibt an einer Spannungsquelle angeschlossen und wird vollständig mit einem Dielektrikum (ε<sub>r</sub> = ' + e +
+      var q = factorMC(rng, 'Ein Luft-Plattenkondensator bleibt an einer Spannungsquelle angeschlossen und wird vollständig mit einem Dielektrikum (ε<sub>r</sub> = ' + e +
         ') gefüllt. Wie ändert sich die Ladung auf den Platten?',
         [e, 1], [[1, e], [1, 1], [e * e, 1]],
         'U bleibt fest, C wird ' + e + '-mal so groß. Q = CU wird ' + e + '-mal so groß (die Quelle liefert Ladung nach).');
+      q.figure = Fig.capChange({ gap: 50, source: 'quelle', uLabel: 'U', title: 'Luft' }, { gap: 50, diel: true, dielLabel: 'ε_r = ' + e, source: 'quelle', uLabel: 'U', title: 'gefüllt' }, 'an der Quelle: U bleibt fest');
+      return q;
     }
   };
 
@@ -1107,10 +1131,12 @@ var Tasks = (function () {
     title: 'Dielektrikum einschieben, abgeklemmt: Energie',
     gen: function (rng) {
       var e = rng.pick([2, 3, 4, 5, 6]);
-      return factorMC(rng, 'Ein geladener Luft-Plattenkondensator ist von der Quelle getrennt. Er wird vollständig mit einem Dielektrikum (ε<sub>r</sub> = ' + e +
+      var q = factorMC(rng, 'Ein geladener Luft-Plattenkondensator ist von der Quelle getrennt. Er wird vollständig mit einem Dielektrikum (ε<sub>r</sub> = ' + e +
         ') gefüllt. Wie ändert sich die gespeicherte Energie?',
         [1, e], [[e, 1], [1, 1], [e * e, 1]],
         'Q fest, W = ' + frac('Q²', '2C') + ' und C wird ' + e + '-mal so groß ⇒ W sinkt auf ' + frac('1', e) + '. (Das Dielektrikum wird dabei in den Kondensator hineingezogen.)');
+      q.figure = Fig.capChange({ gap: 50, source: 'abgeklemmt', title: 'Luft' }, { gap: 50, diel: true, dielLabel: 'ε_r = ' + e, source: 'abgeklemmt', title: 'gefüllt' }, 'von der Quelle getrennt: Q bleibt fest');
+      return q;
     }
   };
 
@@ -1130,10 +1156,12 @@ var Tasks = (function () {
     title: 'Plattenkraft, abgeklemmt, Abstand ändern',
     gen: function (rng) {
       var n = rng.pick([2, 3, 4, 5]);
-      return factorMC(rng, 'Ein geladener Plattenkondensator ist von der Quelle getrennt. Der Plattenabstand wird auf das ' + n +
+      var q = factorMC(rng, 'Ein geladener Plattenkondensator ist von der Quelle getrennt. Der Plattenabstand wird auf das ' + n +
         '-fache vergrößert. Wie ändert sich die Kraft zwischen den Platten?',
         [1, 1], [[1, n], [1, n * n], [n, 1]],
         'F = ' + frac('Q²', '2εA') + ' hängt nicht von d ab. Q bleibt fest ⇒ F bleibt gleich.');
+      q.figure = Fig.capChange({ gap: 24, dimLabel: 'd', source: 'abgeklemmt', title: 'vorher' }, { gap: 24 * n, dimLabel: n + 'd', source: 'abgeklemmt', title: 'nachher' }, 'von der Quelle getrennt: Q bleibt fest');
+      return q;
     }
   };
 
@@ -1142,9 +1170,11 @@ var Tasks = (function () {
     title: 'Energie bei geänderter Spannung',
     gen: function (rng) {
       var n = rng.pick([2, 3, 4, 5]);
-      return factorMC(rng, 'Die Spannung an einem Kondensator (C fest) wird ' + n + '-mal so groß. Wie ändert sich die gespeicherte Energie?',
+      var q = factorMC(rng, 'Die Spannung an einem Kondensator (C fest) wird ' + n + '-mal so groß. Wie ändert sich die gespeicherte Energie?',
         [n * n, 1], [[n, 1], [1, 1], [1, n * n], [2 * n, 1]],
         'W = ½CU² ⇒ W ∝ U².');
+      q.figure = Fig.capChange({ gap: 40, source: 'quelle', uLabel: 'U', title: 'vorher' }, { gap: 40, source: 'quelle', uLabel: n + 'U', title: 'nachher' }, 'gleicher Kondensator, C fest');
+      return q;
     }
   };
 
@@ -1153,10 +1183,12 @@ var Tasks = (function () {
     title: 'Energiedichte mit Dielektrikum an der Quelle',
     gen: function (rng) {
       var e = rng.pick([2, 3, 4, 5, 6]);
-      return factorMC(rng, 'Ein Plattenkondensator bleibt an der Quelle und wird vollständig mit einem Dielektrikum (ε<sub>r</sub> = ' + e +
+      var q = factorMC(rng, 'Ein Plattenkondensator bleibt an der Quelle und wird vollständig mit einem Dielektrikum (ε<sub>r</sub> = ' + e +
         ') gefüllt. Wie ändert sich die Energiedichte w im Feldraum?',
         [e, 1], [[1, e], [1, 1], [e * e, 1]],
         'An der Quelle bleibt E = ' + frac('U', 'd') + ' fest. w = ½ε<sub>0</sub>ε<sub>r</sub>E² ⇒ w wird ' + e + '-mal so groß.');
+      q.figure = Fig.capChange({ gap: 50, source: 'quelle', uLabel: 'U', title: 'Luft' }, { gap: 50, diel: true, dielLabel: 'ε_r = ' + e, source: 'quelle', uLabel: 'U', title: 'gefüllt' }, 'an der Quelle: U bleibt fest');
+      return q;
     }
   };
 
@@ -1164,10 +1196,12 @@ var Tasks = (function () {
     title: 'Gauß: Fluss bei größerer Hüllfläche',
     gen: function (rng) {
       var n = rng.pick([2, 3, 4]);
-      return factorMC(rng, 'Eine Punktladung sitzt im Mittelpunkt einer kugelförmigen Hüllfläche. Der Radius der Hüllfläche wird ' + n +
+      var q = factorMC(rng, 'Eine Punktladung sitzt im Mittelpunkt einer kugelförmigen Hüllfläche. Der Radius der Hüllfläche wird ' + n +
         '-mal so groß. Wie ändert sich der Verschiebungsfluss ∮D·dA durch die Hüllfläche?',
         [1, 1], [[n * n, 1], [1, n * n], [1, n]],
         'Gauß: ∮D·dA = Q<sub>ein</sub>. Die eingeschlossene Ladung ändert sich nicht. (D an der Oberfläche sinkt auf ' + frac('1', n * n) + ', die Fläche wächst um ' + (n * n) + '.)');
+      q.figure = Fig.gaussRadiusFig(n);
+      return q;
     }
   };
 
@@ -1185,11 +1219,13 @@ var Tasks = (function () {
       // erster Wert = richtige Antwort; für alle Paare oben sind die vier Werte verschieden (Test prüft das)
       var vals = series ? [s, par, (a + b) / 2, a * b] : [par, s, (a + b) / 2, a * b];
       var texts = vals.map(function (v) { return fmt(v) + NB + 'nF'; });
-      return makeMC(rng, 'Zwei Kondensatoren C<sub>1</sub> = ' + a + NB + 'nF und C<sub>2</sub> = ' + b + NB + 'nF werden ' + (series ? 'in Reihe' : 'parallel') +
+      var q = makeMC(rng, 'Zwei Kondensatoren C<sub>1</sub> = ' + a + NB + 'nF und C<sub>2</sub> = ' + b + NB + 'nF werden ' + (series ? 'in Reihe' : 'parallel') +
         ' geschaltet. Wie groß ist die Gesamtkapazität?',
         texts[0], texts.slice(1),
         series ? 'Reihe: ' + frac('1', 'C') + ' = ' + frac('1', 'C<sub>1</sub>') + ' + ' + frac('1', 'C<sub>2</sub>') + ' ⇒ C = ' + frac('C<sub>1</sub>C<sub>2</sub>', 'C<sub>1</sub> + C<sub>2</sub>') + ', kleiner als die kleinste Einzelkapazität.'
                : 'Parallel: C = C<sub>1</sub> + C<sub>2</sub>.');
+      q.figure = Fig.circuitFig(series, a + ' nF', b + ' nF');
+      return q;
     }
   };
 
@@ -1199,9 +1235,11 @@ var Tasks = (function () {
       var U = rng.pick([100, 200, 500, 1000, 2000, 5000]);
       var W = Phys.E_CHARGE * U;
       var t = function (v) { return fmt(v) + NB + 'J'; };
-      return makeMC(rng, 'Ein Elektron startet aus der Ruhe und durchläuft die Spannung U = ' + fmt(U) + NB + 'V. Welche kinetische Energie hat es danach?',
+      var q = makeMC(rng, 'Ein Elektron startet aus der Ruhe und durchläuft die Spannung U = ' + fmt(U) + NB + 'V. Welche kinetische Energie hat es danach?',
         t(W), [t(W * 1000), t(Phys.E_CHARGE / U), t(W / 2)],
         'W = q·U = e·U = 1,602·10<sup>−19</sup> As · ' + fmt(U) + ' V.');
+      q.figure = Fig.electronFig(fmt(U) + ' V');
+      return q;
     }
   };
 
@@ -1210,9 +1248,11 @@ var Tasks = (function () {
   MC.schicht_parallel_stetig = {
     title: 'Grenzfläche entlang des Feldes',
     gen: function (rng) {
-      return makeMC(rng, 'In einem Plattenkondensator füllen zwei Dielektrika jeweils einen Teil der Plattenfläche über die ganze Dicke aus; die Grenzfläche verläuft ENTLANG der Feldlinien (Schichtung parallel). Welche Größe ist an der Grenzfläche stetig?',
+      var q = makeMC(rng, 'In einem Plattenkondensator füllen zwei Dielektrika jeweils einen Teil der Plattenfläche über die ganze Dicke aus; die Grenzfläche verläuft ENTLANG der Feldlinien (Schichtung parallel). Welche Größe ist an der Grenzfläche stetig?',
         'die Feldstärke E', ['die Verschiebungsdichte D', 'sowohl E als auch D', 'weder E noch D'],
         'Tangentialkomponente von E ist stetig. Beide Teile liegen an derselben Spannung, E = ' + frac('U', 'd') + '; D = εE ist im Material mit größerem ε größer.');
+      q.figure = Fig.layers('parallel', 'ε_1', 'ε_2');
+      return q;
     }
   };
 
@@ -1221,10 +1261,12 @@ var Tasks = (function () {
     title: 'Schichtung in Reihe: wo ist E größer?',
     gen: function (rng) {
       var e = rng.pick([2, 3, 4, 5, 6]);
-      return makeMC(rng, 'Ein Plattenkondensator enthält zwei Schichten parallel zu den Platten: Luft und ein Dielektrikum mit ε<sub>r</sub> = ' + e + '. Wo ist die Feldstärke größer?',
+      var q = makeMC(rng, 'Ein Plattenkondensator enthält zwei Schichten parallel zu den Platten: Luft und ein Dielektrikum mit ε<sub>r</sub> = ' + e + '. Wo ist die Feldstärke größer?',
         'In der Luft, dort ist E ' + e + '-mal so groß wie im Dielektrikum',
         ['Im Dielektrikum, dort ist E ' + e + '-mal so groß wie in der Luft', 'In beiden Schichten ist E gleich groß', 'In der Luft, dort ist E ' + (e * e) + '-mal so groß wie im Dielektrikum'],
         'D ist stetig, E = ' + frac('D', 'ε<sub>0</sub>ε<sub>r</sub>') + ' ⇒ ' + frac('E<sub>Luft</sub>', 'E<sub>Diel</sub>') + ' = ε<sub>r</sub>.');
+      q.figure = Fig.layers('reihe', 'Luft', 'ε_r = ' + e);
+      return q;
     }
   };
 
@@ -1240,27 +1282,33 @@ var Tasks = (function () {
   MC.gauss_aussen = {
     title: 'Gauß: Ladung außerhalb der Hüllfläche',
     gen: function (rng) {
-      return makeMC(rng, 'Eine Punktladung liegt AUSSERHALB einer geschlossenen Hüllfläche. Wie groß ist der Gesamtfluss ∮D·dA durch die Hüllfläche?',
+      var q = makeMC(rng, 'Eine Punktladung liegt AUSSERHALB einer geschlossenen Hüllfläche. Wie groß ist der Gesamtfluss ∮D·dA durch die Hüllfläche?',
         'null', ['gleich der Ladung Q', 'Q/2', 'Er hängt von der Form der Hüllfläche ab.'],
         'Gauß: ∮D·dA = Q<sub>ein</sub> = 0. Was auf einer Seite hineingeht, geht auf der anderen wieder hinaus.');
+      q.figure = Fig.gaussOutsideFig();
+      return q;
     }
   };
 
   MC.hohlkugel_innen = {
     title: 'Geladene leitende Hohlkugel',
     gen: function (rng) {
-      return makeMC(rng, 'Eine leitende Hohlkugel trägt die Ladung Q, im Inneren ist keine Ladung. Was gilt im Hohlraum?',
+      var q = makeMC(rng, 'Eine leitende Hohlkugel trägt die Ladung Q, im Inneren ist keine Ladung. Was gilt im Hohlraum?',
         'E = 0, φ ist konstant (aber nicht null)', ['E = 0 und φ = 0', 'E ist konstant und ungleich null', 'E nimmt zur Mitte hin zu'],
         'Gauß mit Kugel im Innern: Q<sub>ein</sub> = 0 ⇒ E = 0. Wo E = 0 ist, ist φ konstant, und zwar gleich dem Potential der Kugeloberfläche ' + frac('Q', '4πεR') + '.');
+      q.figure = Fig.hollowFig();
+      return q;
     }
   };
 
   MC.kugel_innen_r = {
     title: 'Homogen geladene Kugel: Feld innen',
     gen: function (rng) {
-      return makeMC(rng, 'Eine Kugel ist homogen mit der Raumladungsdichte ϱ geladen. Wie hängt der Betrag der Feldstärke im INNEREN vom Abstand r zum Mittelpunkt ab?',
+      var q = makeMC(rng, 'Eine Kugel ist homogen mit der Raumladungsdichte ϱ geladen. Wie hängt der Betrag der Feldstärke im INNEREN vom Abstand r zum Mittelpunkt ab?',
         'E ∝ r', ['E ∝ ' + frac('1', 'r²'), 'E ist konstant', 'E ∝ ' + frac('1', 'r')],
         'Eingeschlossene Ladung ∝ r³, Hüllfläche ∝ r² ⇒ E = ' + frac('ϱr', '3ε') + '. Außen gilt E ∝ ' + frac('1', 'r²') + '.');
+      q.figure = Fig.sphereInsideFig();
+      return q;
     }
   };
 
@@ -1268,9 +1316,11 @@ var Tasks = (function () {
   MC.grenzflaechenkraft = {
     title: 'Kraft auf eine Grenzfläche',
     gen: function (rng) {
-      return makeMC(rng, 'An der Grenzfläche zwischen zwei Dielektrika mit ε<sub>1</sub> > ε<sub>2</sub> wirkt im elektrischen Feld eine Kraft. In welche Richtung zeigt sie?',
+      var q = makeMC(rng, 'An der Grenzfläche zwischen zwei Dielektrika mit ε<sub>1</sub> > ε<sub>2</sub> wirkt im elektrischen Feld eine Kraft. In welche Richtung zeigt sie?',
         'in Richtung des Mediums mit dem kleineren ε (ε<sub>2</sub>)', ['in Richtung des Mediums mit dem größeren ε (ε<sub>1</sub>)', 'Es wirkt keine Kraft, da keine freie Ladung vorhanden ist.', 'immer parallel zur Grenzfläche'],
         'Die Grenzfläche wird so verschoben, dass das Medium mit größerem ε mehr Raum einnimmt. Deshalb wird ein Dielektrikum in den Kondensator hineingezogen.');
+      q.figure = Fig.interfaceFig();
+      return q;
     }
   };
 
@@ -1286,9 +1336,11 @@ var Tasks = (function () {
   MC.aequipotential_arbeit = {
     title: 'Arbeit auf einer Äquipotentialfläche',
     gen: function (rng) {
-      return makeMC(rng, 'Eine Ladung q wird entlang einer Äquipotentialfläche von A nach B verschoben. Wie groß ist die dabei vom Feld verrichtete Arbeit?',
+      var q = makeMC(rng, 'Eine Ladung q wird entlang einer Äquipotentialfläche von A nach B verschoben. Wie groß ist die dabei vom Feld verrichtete Arbeit?',
         'W = 0', ['W = q·E·s', 'W = q·φ<sub>A</sub>', 'abhängig vom Weg'],
         'W = q·(φ<sub>A</sub> − φ<sub>B</sub>) = 0, da φ<sub>A</sub> = φ<sub>B</sub>.');
+      q.figure = Fig.equipotentialFig();
+      return q;
     }
   };
 
@@ -1339,18 +1391,34 @@ var Tasks = (function () {
     throw new Error('Unbekannter Aufgabentyp: ' + typeId);
   }
 
+  // Erzeugt eine Aufgabe aus Typ und eigenem Seed. Mit (typeId, seed) lässt sich
+  // genau dieselbe Aufgabe später wieder erzeugen (z. B. aus der Fehlerliste).
+  function fromSeed(typeId, seed) {
+    var task = generate(typeId, RNG.create(seed));
+    task.seed = seed;
+    return task;
+  }
+
   // Erzeugt eine ganze Klausur aus einem Seed. Kein Typ kommt doppelt vor.
+  // Jede Aufgabe bekommt einen eigenen Seed, der aus dem Klausur-Seed gezogen wird.
   function makeExam(seed) {
     var rng = RNG.create(seed);
     var mcIds = rng.shuffle(Object.keys(MC)).slice(0, CONFIG.numMC);
     var calcIds = rng.shuffle(Object.keys(CALC)).slice(0, CONFIG.numCalc);
     var exam = { seed: seed, mc: [], calc: [] };
-    for (var i = 0; i < mcIds.length; i++) exam.mc.push(generate(mcIds[i], rng));
-    for (var j = 0; j < calcIds.length; j++) exam.calc.push(generate(calcIds[j], rng));
+    for (var i = 0; i < mcIds.length; i++) exam.mc.push(fromSeed(mcIds[i], rng.randInt(1, 999999999)));
+    for (var j = 0; j < calcIds.length; j++) exam.calc.push(fromSeed(calcIds[j], rng.randInt(1, 999999999)));
     return exam;
   }
 
-  return { CALC: CALC, MC: MC, generate: generate, makeExam: makeExam, factorText: factorText };
+  // Name eines Aufgabentyps (Rechnen oder MC)
+  function titleOf(typeId) {
+    if (CALC[typeId]) return CALC[typeId].title;
+    if (MC[typeId]) return MC[typeId].title;
+    return typeId;
+  }
+
+  return { CALC: CALC, MC: MC, generate: generate, fromSeed: fromSeed, makeExam: makeExam, titleOf: titleOf, factorText: factorText };
 })();
 
 if (typeof module !== 'undefined') module.exports = Tasks;
