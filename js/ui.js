@@ -21,7 +21,8 @@
     exponent: 'Falscher Exponent (Vorzeichen / verzählt)',
     flaechenfaktor: 'Flächenfaktor (cm² wie cm umgerechnet)',
     praefix: 'Präfix verwechselt (z. B. n statt p)',
-    einheit: 'Einheit einer anderen Größe gewählt'
+    einheit: 'Einheit einer anderen Größe gewählt',
+    format: 'Schreibweise (E-Notation, 4 Stellen)'
   };
 
   var MODE_LABELS = { klausur: 'Klausur', uebung: 'Übung', fehler: 'Fehlermodus', drill: 'SI-Drill' };
@@ -136,8 +137,8 @@
       var f = task.fields[i];
       html += '<div class="field">' +
         '<span class="flabel">' + f.label + ' =</span>' +
-        '<input type="text" inputmode="decimal" autocomplete="off" spellcheck="false">' +
-        '<span class="unit">' + f.unit + '</span>' +
+        '<input type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="z. B. ' + Grade.fmtE(2.247e-5) + '">' +
+        unitSelectHtml(f) +
         '<span class="preview"></span>' +
         '<span class="fb" hidden></span>' +
         '</div>';
@@ -152,6 +153,16 @@
       inputs[j].addEventListener('input', updatePreview);
     }
     return li;
+  }
+
+  // Auswahlliste der Einheiten (wie in der Klausur: Einheit selbst wählen)
+  function unitSelectHtml(f) {
+    var html = '<select class="unit-select" aria-label="Einheit"><option value="" selected>Einheit …</option>';
+    var opts = Grade.unitOptions(f);
+    for (var i = 0; i < opts.length; i++) {
+      html += '<option value="' + opts[i] + '">' + Grade.unitLabel(opts[i]) + '</option>';
+    }
+    return html + '</select>';
   }
 
   function renderTask(task, number, prefix) {
@@ -172,16 +183,19 @@
       preview.textContent = 'nicht lesbar';
       preview.classList.add('invalid');
     } else {
-      preview.innerHTML = '= ' + Grade.fmt(v, 6);
+      var hint = Grade.checkFormat(raw);
+      preview.innerHTML = '= ' + Grade.fmt(v, 6) + (hint ? ' · <span class="fmt-warn">Format: E-Notation, ' + CONFIG.answerFormat.sigDigits + ' Stellen</span>' : '');
       preview.classList.remove('invalid');
     }
   }
 
   // Eingaben einer Rechen-Karte auslesen
   function readCalcInputs(li) {
-    var inputs = li.querySelectorAll('.fields input');
+    var rows = li.querySelectorAll('.fields .field');
     var values = [];
-    for (var i = 0; i < inputs.length; i++) values.push(inputs[i].value);
+    for (var i = 0; i < rows.length; i++) {
+      values.push({ raw: rows[i].querySelector('input').value, unit: rows[i].querySelector('select').value || null });
+    }
     return values;
   }
 
@@ -192,7 +206,7 @@
   }
 
   function gradeTask(li, task) {
-    return task.kind === 'mc' ? Grade.gradeMC(task, readMCChoice(li)) : Grade.gradeCalc(task, readCalcInputs(li));
+    return task.kind === 'mc' ? Grade.gradeMC(task, readMCChoice(li)) : Grade.gradeCalc(task, readCalcInputs(li), { format: true });
   }
 
   // Ergebnis in eine MC-Karte eintragen
@@ -225,18 +239,33 @@
       input.classList.remove('ok', 'bad');
       input.classList.add(r.ok ? 'ok' : 'bad');
       fb.className = 'fb ' + (r.ok ? 'ok' : 'bad');
+      var sel = rows[i].querySelector('select');
+      sel.classList.remove('ok', 'bad');
+      sel.classList.add(r.ok ? 'ok' : 'bad');
       if (r.ok) {
-        fb.innerHTML = '✓ (Lösung: ' + Grade.fmt(f.answer) + ' ' + f.unit + ')';
+        fb.innerHTML = '✓ (Lösung: ' + solutionText(f) + ')' +
+          (r.formatHint ? '<span class="diag">Schreibweise: ' + r.formatHint + '</span>' : '');
       } else {
-        var html = '✗ richtig: ' + Grade.fmt(f.answer) + ' ' + f.unit;
+        var html = '✗ richtig: ' + solutionText(f);
         if (r.diag && r.diag.hint) html += '<span class="diag">Hinweis: ' + r.diag.hint + '</span>';
+        if (r.formatHint && (!r.diag || r.diag.kind !== 'format')) html += '<span class="diag">Schreibweise: ' + r.formatHint + '</span>';
         fb.innerHTML = html;
-        typesetAll(fb, '.diag');
       }
+      typesetAll(fb, '.diag');
       fb.hidden = false;
     }
     fillSolution(li, task);
     li.querySelector('details.solution').open = !res.correct;
+  }
+
+  // Lösung eines Feldes: in SI-Einheit und E-Notation (so wie man sie eingeben würde), dazu lesbar mit Präfix
+  function solutionText(f) {
+    var si = Grade.siOf(f.unit);
+    var siValue = f.valueSI;
+    if (si === '°') siValue = f.answer;                    // Winkel werden in Grad abgefragt
+    var txt = '<b>' + Grade.fmtE(siValue) + ' ' + Grade.unitLabel(si).replace('(ohne Einheit)', '') + '</b>';
+    if (f.unit !== si) txt += ' = ' + Grade.fmt(f.answer) + ' ' + f.unit;
+    return txt;
   }
 
   function showResultIn(li, task, res) {
@@ -258,7 +287,7 @@
   }
 
   function disableInputs(container) {
-    var inputs = container.querySelectorAll('input');
+    var inputs = container.querySelectorAll('input, select');
     for (var i = 0; i < inputs.length; i++) inputs[i].disabled = true;
   }
 
@@ -518,28 +547,73 @@
     if (first) first.focus({ preventScroll: true });
   }
 
-  // ---------- Übungsmodus ----------
+  // ---------- Übungsmodus (getrennt: Rechenaufgaben und MC) ----------
+  // state.practiceKind: 'calc' oder 'mc'. Die Auswahlliste zeigt nur Typen dieser Art,
+  // ganz oben "Zufällig": dann kommt bei jeder neuen Aufgabe ein anderer Typ dran.
+  var RANDOM_TYPE = '__zufall';
 
-  function fillPracticeSelect() {
+  function practiceIds(kind) {
+    return Object.keys(kind === 'mc' ? Tasks.MC : Tasks.CALC);
+  }
+
+  function fillPracticeSelect(kind) {
     var sel = $('practice-type');
-    var html = '<optgroup label="Rechenaufgaben">';
-    for (var id in Tasks.CALC) html += '<option value="' + id + '">' + Tasks.CALC[id].title + '</option>';
-    html += '</optgroup><optgroup label="Multiple Choice">';
-    for (var id2 in Tasks.MC) html += '<option value="' + id2 + '">' + Tasks.MC[id2].title + '</option>';
-    html += '</optgroup>';
+    var defs = kind === 'mc' ? Tasks.MC : Tasks.CALC;
+    var html = '<option value="' + RANDOM_TYPE + '">Zufällig (alle ' + (kind === 'mc' ? 'MC-Fragen' : 'Rechenaufgaben') + ')</option>';
+    practiceIds(kind).forEach(function (id) { html += '<option value="' + id + '">' + defs[id].title + '</option>'; });
     sel.innerHTML = html;
+    sel.value = RANDOM_TYPE;
+  }
+
+  // Treffer in dieser Sitzung, getrennt nach Art
+  function updatePracticeScore() {
+    var sc = state.practiceScore[state.practiceKind];
+    $('practice-score').textContent = sc.n ? 'Diese Sitzung: ' + sc.right + ' von ' + sc.n + ' richtig' : '';
+  }
+
+  function onPracticeChecked(res) {
+    var sc = state.practiceScore[state.practiceKind];
+    sc.n++;
+    if (res.correct) sc.right++;
+    updatePracticeScore();
   }
 
   function newPracticeTask() {
-    var task = Tasks.fromSeed($('practice-type').value, RNG.newSeed());
-    showSingle($('practice-list'), task, { mode: 'uebung', onNext: newPracticeTask });
+    var typeId = $('practice-type').value;
+    if (typeId === RANDOM_TYPE) {
+      // zufälliger Typ, möglichst nicht derselbe wie gerade eben
+      var ids = practiceIds(state.practiceKind);
+      var rng = RNG.create(RNG.newSeed());
+      do { typeId = rng.pick(ids); } while (ids.length > 1 && typeId === state.lastPracticeType);
+    }
+    state.lastPracticeType = typeId;
+    var task = Tasks.fromSeed(typeId, RNG.newSeed());
+    showSingle($('practice-list'), task, { mode: 'uebung', onNext: newPracticeTask, onChecked: onPracticeChecked });
+  }
+
+  // Übungsmodus für eine Art öffnen (Liste neu füllen, wenn die Art wechselt)
+  function setPracticeKind(kind) {
+    if (state.practiceKind !== kind) {
+      state.practiceKind = kind;
+      fillPracticeSelect(kind);
+      $('practice-list').innerHTML = '';
+    }
+    updatePracticeScore();
+  }
+
+  // Einen bestimmten Typ im Übungsmodus öffnen (aus der Schwächen-Ansicht)
+  function practiceType(typeId) {
+    setMode(Tasks.MC[typeId] ? 'practiceMC' : 'practice', true);
+    $('practice-type').value = typeId;
+    newPracticeTask();
+    window.scrollTo(0, 0);
   }
 
   // Eine bestimmte Aufgabe im Übungsmodus öffnen (z. B. aus der Fehlerliste)
   function openInPractice(task, banner) {
-    setMode('practice', true);
+    setMode(task.kind === 'mc' ? 'practiceMC' : 'practice', true);
     $('practice-type').value = task.typeId;
-    showSingle($('practice-list'), task, { mode: 'uebung', heading: 'Wiederholung', banner: banner, onNext: newPracticeTask });
+    showSingle($('practice-list'), task, { mode: 'uebung', heading: 'Wiederholung', banner: banner, onNext: newPracticeTask, onChecked: onPracticeChecked });
     window.scrollTo(0, 0);
   }
 
@@ -694,7 +768,8 @@
       if (it.kind === 'mc' || it.kind === 'leer' && it.label === 'Antwort') {
         html += '<li>Deine Antwort: ' + it.user + '<br>Richtig: ' + it.correct + '</li>';
       } else {
-        html += '<li>' + it.label + ': deine Eingabe <code>' + escapeHtml(it.user || '(leer)') + '</code> ' + it.unit +
+        html += '<li>' + it.label + ': deine Eingabe <code>' + escapeHtml(it.user || '(leer)') + '</code> ' +
+          escapeHtml(it.userUnit === undefined ? it.unit : (it.userUnit === null ? '(keine Einheit)' : it.userUnit)) +
           ', richtig <b>' + Grade.fmt(it.correct) + ' ' + it.unit + '</b>' +
           (it.hint ? '<br><span class="muted">' + it.hint + '</span>' : '') + '</li>';
       }
@@ -724,10 +799,7 @@
     } else if (act === 'all') {
       renderWeak(true);
     } else if (act === 'similar') {
-      setMode('practice', true);
-      $('practice-type').value = btn.getAttribute('data-type');
-      newPracticeTask();
-      window.scrollTo(0, 0);
+      practiceType(btn.getAttribute('data-type'));
     } else if (act === 'view') {
       var entry = loadStats().wrong[Number(btn.getAttribute('data-i'))];
       var task = Tasks.fromSeed(entry.typeId, entry.seed);
@@ -743,6 +815,7 @@
   var MODES = {
     exam: { tab: 'mode-exam', view: 'exam-view' },
     practice: { tab: 'mode-practice', view: 'practice-view' },
+    practiceMC: { tab: 'mode-practice-mc', view: 'practice-view' },   // gleiche Ansicht, nur MC
     errors: { tab: 'mode-errors', view: 'errors-view' },
     weak: { tab: 'mode-weak', view: 'weak-view' },
     drill: { tab: 'mode-drill', view: 'drill-view' }
@@ -751,15 +824,18 @@
   // keepContent: im Übungsmodus keine neue Zufallsaufgabe erzeugen (weil gleich eine bestimmte kommt)
   function setMode(mode, keepContent) {
     state.mode = mode;
+    // erst alle Ansichten ausblenden, dann die aktive zeigen (zwei Modi teilen sich die Übungsansicht)
     for (var m in MODES) {
       $(MODES[m].tab).classList.toggle('active', m === mode);
-      $(MODES[m].view).hidden = (m !== mode);
+      $(MODES[m].view).hidden = true;
     }
+    $(MODES[mode].view).hidden = false;
     $('exam-controls').hidden = (mode !== 'exam');
     if (mode === 'exam') {
       setHash('seed=' + state.exam.seed);
-    } else if (mode === 'practice') {
-      setHash('uebung');
+    } else if (mode === 'practice' || mode === 'practiceMC') {
+      setHash(mode === 'practice' ? 'uebung' : 'uebung-mc');
+      setPracticeKind(mode === 'practice' ? 'calc' : 'mc');
       if (!keepContent && $('practice-list').children.length === 0) newPracticeTask();
     } else if (mode === 'errors') {
       setHash('fehler');
@@ -777,13 +853,15 @@
   function init() {
     $('tol').textContent = Math.round(CONFIG.relTol * 100) + ' %';
     typesetMath($('const-list'));      // Konstantenzeile kursiv setzen wie die Aufgaben
-    fillPracticeSelect();
+    $('sigdigits').textContent = CONFIG.answerFormat.sigDigits;
+    state.practiceScore = { calc: { n: 0, right: 0 }, mc: { n: 0, right: 0 } };
 
     var params = readHash();
     var seed = parseInt(params.seed, 10);
     if (!(seed > 0)) seed = RNG.newSeed();
     startExam(seed);
     if ('uebung' in params) setMode('practice');
+    if ('uebung-mc' in params) setMode('practiceMC');
     if ('fehler' in params) setMode('errors');
     if ('schwaechen' in params) setMode('weak');
     if ('drill' in params) setMode('drill');
@@ -796,6 +874,7 @@
     });
     $('mode-exam').addEventListener('click', function () { setMode('exam'); });
     $('mode-practice').addEventListener('click', function () { setMode('practice'); });
+    $('mode-practice-mc').addEventListener('click', function () { setMode('practiceMC'); });
     $('mode-errors').addEventListener('click', function () { setMode('errors'); });
     $('mode-weak').addEventListener('click', function () { setMode('weak'); });
     $('mode-drill').addEventListener('click', function () { setMode('drill'); });

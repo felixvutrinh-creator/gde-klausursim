@@ -12,7 +12,8 @@
     <div class="brand">GdE-Klausursimulator <span class="sub">Elektrostatik bis 1.17</span></div>
     <nav class="modes">
       <button id="mode-exam" class="tab active" type="button">Klausurmodus</button>
-      <button id="mode-practice" class="tab" type="button">Übungsmodus</button>
+      <button id="mode-practice" class="tab" type="button">Übung Rechnen</button>
+      <button id="mode-practice-mc" class="tab" type="button">Übung MC</button>
       <button id="mode-errors" class="tab" type="button">Fehlermodus</button>
       <button id="mode-drill" class="tab" type="button">SI-Drill</button>
       <button id="mode-weak" class="tab" type="button">Schwächen</button>
@@ -31,7 +32,7 @@
       <span id="const-list">ε<sub>0</sub> = 8,854·10<sup>−12</sup> As/(Vm) ·
       <span class="frac"><span class="num">1</span><span class="den">4πε<sub>0</sub></span></span> = 8,988·10<sup>9</sup> Vm/As ·
       e = 1,602·10<sup>−19</sup> As</span>
-      <span class="input-help">Eingabe: Dezimalkomma oder Punkt, z. B. <code>2,25e-5</code> oder <code>2,25*10^-5</code>. Toleranz <span id="tol"></span>.</span>
+      <span class="input-help">Rechenaufgaben: Ergebnis in E-Notation mit <span id="sigdigits"></span> signifikanten Stellen eingeben, z. B. <code>2,247E-5</code> (Komma oder Punkt), und die Einheit aus der Liste wählen. Toleranz <span id="tol"></span>.</span>
     </section>
 
     <!-- Klausurmodus -->
@@ -57,6 +58,7 @@
           <select id="practice-type"></select>
         </label>
         <button id="btn-practice-new" type="button" class="primary">Neue Aufgabe</button>
+        <span id="practice-score" class="practice-score"></span>
       </section>
       <ol id="practice-list" class="task-list"></ol>
     </div>

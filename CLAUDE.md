@@ -19,8 +19,8 @@ Ich bin Felix, 1. Semester Elektrotechnik. Sprache der Seite und aller Erklärun
 4. Die richtige Lösung wird **im Code berechnet**, nie von Hand eingetragen.
 5. Zufall über einen **seedbaren** Zufallsgenerator (z. B. mulberry32). Der Seed steht im URL-Hash (`#seed=12345`), damit ich dieselbe Klausur wiederholen kann. Ohne Hash wird ein neuer Seed erzeugt.
 6. Zufällige Eingabewerte sind "glatte" Werte (z. B. 2 nC, 4 cm, 50 cm², 3 mm, ε_r ∈ {2, 3, 4, 5}), die Ergebnisse dürfen krumm sein. Die Aufgabentexte nutzen absichtlich **gemischte Einheiten** (cm, mm, nAs, µAs, pF, cm²). Die Umrechnung ist Teil der Prüfung.
-7. Jede Rechenaufgabe fragt nach **einer Zahl in einer genannten Einheit** (z. B. "in kV/m"). Mehrteilige Aufgaben werden in mehrere Eingabefelder aufgeteilt.
-8. Eingaben akzeptieren Dezimalkomma und Punkt sowie Schreibweisen wie `2,25e-5` und `2.25*10^-5`.
+7. Jede Rechenaufgabe fragt nach **einer Zahl**, die **Einheit wählt man selbst** aus einer Liste (wie in der echten Klausur; die Liste enthält auch Einheiten anderer Größen). Mehrteilige Aufgaben werden in mehrere Eingabefelder aufgeteilt.
+8. Ergebnisse in **E-Notation mit 4 signifikanten Stellen** (z. B. `2,247E-5`), Dezimalkomma oder Punkt. Falsche Schreibweise zählt als falsch (`CONFIG.answerFormat.strict`, abschaltbar).
 9. Bewertung: relative Toleranz **1 %** (zentral konfigurierbar). Eine Aufgabe ist richtig oder falsch, keine Teilpunkte.
 10. Code einfach und gut kommentiert halten. Ich will ihn verstehen und prüfen können. Lieber 3 klare Zeilen als 1 clevere.
 

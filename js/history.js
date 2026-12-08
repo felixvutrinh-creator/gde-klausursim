@@ -7,7 +7,7 @@
 //   kinds: { fehlerart: Anzahl }                  Fehlerarten gesamt
 //   types: { typeId: { right, wrong } }           Trefferquote je Aufgabentyp
 //   wrong: [{ date, mode, typeId, seed, kinds, items }]   falsche Antworten, neueste zuerst
-//          items: [{ label, user, correct, unit, kind, hint }]
+//          items: [{ label, user, userUnit (gewählte Einheit), correct, unit, kind, hint }]
 
 var History = (function () {
 
@@ -54,7 +54,7 @@ var History = (function () {
         var f = task.fields[i];
         var kind = r.diag ? r.diag.kind : 'unbekannt';
         if (kind !== 'leer' || kinds.indexOf('leer') < 0) kinds.push(kind);
-        items.push({ label: f.label, user: r.raw, correct: f.answer, unit: f.unit, kind: kind, hint: r.diag ? r.diag.hint : '' });
+        items.push({ label: f.label, user: r.raw, userUnit: r.unit, correct: f.answer, unit: f.unit, kind: kind, hint: r.diag ? r.diag.hint : '' });
       }
     }
     for (var k = 0; k < kinds.length; k++) stats.kinds[kinds[k]] = (stats.kinds[kinds[k]] || 0) + 1;

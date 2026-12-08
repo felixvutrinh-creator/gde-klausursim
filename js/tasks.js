@@ -1195,7 +1195,7 @@ var Tasks = (function () {
         var fE = field('E', 'E', E, ['V/m', 'kV/m', 'MV/m']);
         if (p.epsR !== 1) fE.mistakes.push(mistake(D / Phys.EPS0, 'formel', 'ε<sub>r</sub> vergessen: E = ' + frac('D', 'ε<sub>0</sub>ε<sub>r</sub>') + '.'));
         text = 'Die Platten eines Plattenkondensators (Fläche A = ' + show(p.A, 'cm²') + ') tragen die Ladungen ±' + show(p.Qp, 'µAs') + '. Zwischen den Platten ist ' +
-          (p.epsR === 1 ? 'Luft' : 'ein Dielektrikum mit ε<sub>r</sub> = ' + p.epsR) + '. Berechnen Sie die Verschiebungsdichte D (in ' + p.dUnit + ') und die Feldstärke E zwischen den Platten.';
+          (p.epsR === 1 ? 'Luft' : 'ein Dielektrikum mit ε<sub>r</sub> = ' + p.epsR) + '. Berechnen Sie die Verschiebungsdichte D und die Feldstärke E zwischen den Platten.';
         steps = ['Gauß (Dose um eine Platte, Feld nur innen): D = ' + frac('Q', 'A') + ' = ' + si(D, 'As/m²') + (p.dUnit !== 'As/m²' ? ' = <b>' + show(D, p.dUnit) + '</b>' : ''),
           'E = ' + frac('D', 'ε<sub>0</sub>ε<sub>r</sub>') + ' = ' + resultLine(fE, 'V/m').replace(/^E = /, '')];
         fields = [fD, fE];
@@ -1496,7 +1496,7 @@ var Tasks = (function () {
         var fQ = field('Q', '|Q|', lam * p.l, ['As', 'kAs']);
         fQ.mistakes.push(mistake(nSI * e * Math.PI * 4 * p.r * p.r * p.l, 'faktor', 'Durchmesser statt Radius eingesetzt? A = πr².'));
         text = 'In ' + p.metall.name + ' gibt es n = ' + fmt(p.metall.n) + NB + 'cm<sup>−3</sup> frei bewegliche Elektronen. Ein gerader Draht hat den Radius r = ' + show(p.r, 'mm') +
-          '. Berechnen Sie den Betrag der Linienladungsdichte |λ| der freien Elektronen (Ladung pro Länge, in As/cm) und den Betrag ihrer Gesamtladung |Q| in einem Drahtstück der Länge l = ' + show(p.l, 'cm') + '.';
+          '. Berechnen Sie den Betrag der Linienladungsdichte |λ| der freien Elektronen (Ladung pro Länge) und den Betrag ihrer Gesamtladung |Q| in einem Drahtstück der Länge l = ' + show(p.l, 'cm') + '.';
         steps = [
           'Umrechnen in SI: n = ' + fmt(p.metall.n) + NB + 'cm<sup>−3</sup> = ' + fmt(nSI) + NB + 'm<sup>−3</sup> (1 cm³ = 10<sup>−6</sup> m³), r = ' + si(p.r, 'm'),
           'Querschnitt: A = πr² = ' + si(Aq, 'm²'),

@@ -52,6 +52,66 @@ var Grade = (function () {
     return best;
   }
 
+  // ---------- Einheiten-Gruppen (gleiche Größe = gleiche SI-Einheit) ----------
+  // Für die Einheitenauswahl: zu jeder SI-Einheit die Varianten mit Präfix und der Name der Größe.
+  var GROUPS = [
+    { si: 'm', name: 'Länge', units: ['m', 'cm', 'mm', 'nm'] },
+    { si: 'm²', name: 'Fläche', units: ['m²', 'cm²', 'mm²'] },
+    { si: 'As', name: 'Ladung', units: ['MAs', 'kAs', 'As', 'mAs', 'µAs', 'nAs', 'pAs'] },
+    { si: 'As/m', name: 'Linienladungsdichte', units: ['As/cm', 'As/m', 'mAs/cm', 'mAs/m', 'µAs/m', 'nAs/m', 'pAs/m'] },
+    { si: 'As/m²', name: 'Flächenladungs- bzw. Verschiebungsdichte', units: ['As/m²', 'mAs/m²', 'µAs/cm²', 'µAs/m²', 'nAs/m²'] },
+    { si: 'As/m³', name: 'Raumladungsdichte', units: ['As/m³', 'µAs/m³', 'nAs/m³'] },
+    { si: 'V/m', name: 'Feldstärke', units: ['MV/m', 'kV/m', 'V/m'] },
+    { si: 'V', name: 'Spannung bzw. Potential', units: ['kV', 'V', 'mV'] },
+    { si: 'F', name: 'Kapazität', units: ['F', 'µF', 'nF', 'pF'] },
+    { si: 'N', name: 'Kraft', units: ['N', 'mN', 'µN', 'nN', 'pN', 'fN'] },
+    { si: 'J', name: 'Energie bzw. Arbeit', units: ['J', 'mJ', 'µJ', 'nJ'] },
+    { si: 'J/m³', name: 'Energiedichte', units: ['J/m³', 'mJ/m³', 'µJ/m³'] },
+    { si: 'mol', name: 'Stoffmenge', units: ['mol', 'mmol'] },
+    { si: 'kg', name: 'Masse', units: ['kg', 'g', 'mg'] },
+    { si: '', name: 'reine Zahl', units: [''] },
+    { si: '°', name: 'Winkel', units: ['°'] }
+  ];
+  var GROUP_OF = {};   // Einheit -> Gruppe
+  GROUPS.forEach(function (g) { g.units.forEach(function (u) { GROUP_OF[u] = g; }); });
+
+  // Mit welchen anderen Größen man eine Einheit leicht verwechselt (Ablenker in der Auswahl)
+  var CONFUSE = {
+    'V/m': ['V', 'As/m²', 'N'], 'V': ['V/m', 'J', 'As'], 'As': ['As/m', 'F', 'V'], 'As/m': ['As', 'As/m²', 'V/m'],
+    'As/m²': ['As/m', 'V/m', 'As/m³'], 'As/m³': ['As/m²', 'As', 'V/m'], 'F': ['As', 'V', 'J'], 'N': ['J', 'V/m', 'As'],
+    'J': ['N', 'J/m³', 'V'], 'J/m³': ['J', 'N', 'As/m³'], 'm': ['m²', 'V', 'As'], 'm²': ['m', 'As/m²', 'F'],
+    'mol': ['', 'kg', 'As'], 'kg': ['mol', 'N', 'J'], '': ['mol', 'As', 'N'], '°': ['', 'm', 'V']
+  };
+
+  // Anzeige einer Einheit in der Auswahl (leere Einheit = reine Zahl)
+  function unitLabel(u) { return u === '' ? '(ohne Einheit)' : u; }
+
+  // Einheiten, die in der Auswahlliste eines Feldes stehen: alle Varianten der richtigen Größe
+  // und die Varianten von drei leicht verwechselbaren Größen. Sortiert nach fester Reihenfolge
+  // (Reihenfolge in GROUPS), damit die Position nichts über die richtige Antwort verrät.
+  function unitOptions(field) {
+    var g = GROUP_OF[field.unit];
+    if (!g) return [field.unit];
+    var sis = [g.si].concat(CONFUSE[g.si] || []);
+    var out = [];
+    GROUPS.forEach(function (grp) {
+      if (sis.indexOf(grp.si) >= 0) out = out.concat(grp.units);
+    });
+    return out;
+  }
+
+  // SI-Einheit einer Einheit ("kV/m" -> "V/m"), null wenn unbekannt
+  function siOf(unit) {
+    var g = GROUP_OF[unit];
+    return g ? g.si : null;
+  }
+
+  // Name der Größe zu einer Einheit ("kV/m" -> "Feldstärke")
+  function quantityOf(unit) {
+    var g = GROUP_OF[unit];
+    return g ? g.name : '';
+  }
+
   // ---------- Zahlen anzeigen ----------
   // fmt(2.2470e-5) -> "2,247·10<sup>−5</sup>", fmt(0.5) -> "0,5"
   // sig = Anzahl gültiger Ziffern (Standard 4)
@@ -73,6 +133,31 @@ var Grade = (function () {
     }
     var mant = String(m).replace('.', ',').replace('-', '−');
     return mant + '·10<sup>' + String(exp).replace('-', '−') + '</sup>';
+  }
+
+  // E-Notation wie am Taschenrechner, 4 gültige Ziffern: fmtE(2.2470e-5) -> "2,247E-5"
+  function fmtE(x, sig) {
+    if (sig === undefined) sig = CONFIG.answerFormat.sigDigits;
+    if (!isFinite(x)) return String(x);
+    var t = x.toExponential(sig - 1);              // "2.247e-5"
+    var parts = t.split('e');
+    return parts[0].replace('.', ',').replace('-', '−') + 'E' + Number(parts[1]);
+  }
+
+  // Prüft die Schreibweise laut CONFIG.answerFormat: E-Notation (mit E bzw. e) und genau
+  // sigDigits gültige Ziffern, z. B. "2,247E-5" oder "-1.000e3".
+  // Liefert null, wenn alles passt, sonst einen kurzen Hinweis.
+  function checkFormat(raw) {
+    var fmtCfg = CONFIG.answerFormat;
+    var s = String(raw).trim().replace(/\s+/g, '').replace(/[−–]/g, '-').replace(/,/g, '.');
+    var m = s.match(/^[+-]?(\d+)(?:\.(\d*))?[eE][+-]?\d+$/);
+    var example = fmtE(-2.247e-5).replace('−', '');
+    if (!m) return 'Ergebnis bitte in E-Notation angeben, z. B. ' + example + '.';
+    var digits = (m[1] + (m[2] || '')).replace(/^0+/, '');   // führende Nullen zählen nicht
+    if (digits.length !== fmtCfg.sigDigits) {
+      return 'Bitte genau ' + fmtCfg.sigDigits + ' signifikante Stellen angeben (du hast ' + digits.length + '), z. B. ' + example + '.';
+    }
+    return null;
   }
 
   // ---------- Eingabe lesen ----------
@@ -130,19 +215,49 @@ var Grade = (function () {
     return false;
   }
 
-  // Bewertet eine Rechenaufgabe. inputs: Liste der eingegebenen Texte (ein Eintrag pro Feld).
-  // Ergebnis: { correct: true/false, fields: [{ raw, value, ok, diag }] }
+  // Bewertet eine Rechenaufgabe. inputs: ein Eintrag pro Feld, entweder
+  //   - ein Text (Zahl in der angezeigten Einheit des Feldes, z. B. aus Tests), oder
+  //   - ein Objekt { raw, unit } (Zahl und selbst gewählte Einheit, wie in der Klausur).
+  // opts.format: Schreibweise prüfen (E-Notation, 4 gültige Ziffern, siehe CONFIG.answerFormat).
+  // Ergebnis: { correct: true/false, fields: [{ raw, unit, value, ok, diag, formatHint }] }
+  // value ist die Eingabe umgerechnet in die angezeigte Einheit des Feldes.
   // Die Aufgabe ist nur richtig, wenn ALLE Felder stimmen (keine Teilpunkte).
-  function gradeCalc(task, inputs) {
+  function gradeCalc(task, inputs, opts) {
+    opts = opts || {};
     var result = { correct: true, fields: [] };
     for (var i = 0; i < task.fields.length; i++) {
       var f = task.fields[i];
-      var raw = inputs[i] || '';
-      var value = parseNumber(raw);
-      var ok = fieldCorrect(value, f);
-      var diag = ok ? null : diagnose(value, f);
-      result.fields.push({ raw: raw, value: value, ok: ok, diag: diag });
-      if (!ok) result.correct = false;
+      var inp = inputs[i];
+      if (inp === null || inp === undefined) inp = '';
+      if (typeof inp !== 'object') inp = { raw: String(inp), unit: f.unit };
+      var raw = inp.raw || '';
+      var unit = inp.unit;
+      var number = parseNumber(raw);
+      var r = { raw: raw, unit: unit, value: null, ok: false, diag: null, formatHint: null };
+
+      if (number === null) {
+        r.diag = { kind: 'leer', hint: 'Keine oder nicht lesbare Eingabe.' };
+      } else if (unit === undefined || unit === null || !(unit in UNITS)) {
+        r.diag = { kind: 'einheit', hint: 'Keine Einheit gewählt.' };
+      } else if (siOf(unit) !== siOf(f.unit)) {
+        // Einheit einer anderen Größe: falsch, egal welche Zahl
+        r.diag = { kind: 'einheit', hint: unitLabel(unit) + ' ist eine Einheit für ' + quantityOf(unit) + '. Gesucht ist ' + quantityOf(f.unit) +
+          ' (SI-Einheit ' + unitLabel(siOf(f.unit)) + ').' };
+      } else {
+        // Zahl in die angezeigte Einheit des Feldes umrechnen, dann wie bisher vergleichen
+        r.value = number * UNITS[unit] / UNITS[f.unit];
+        r.ok = fieldCorrect(r.value, f);
+        if (!r.ok) r.diag = diagnose(r.value, f);
+        if (opts.format) {
+          r.formatHint = checkFormat(raw);
+          if (r.formatHint && r.ok && CONFIG.answerFormat.strict) {
+            r.ok = false;
+            r.diag = { kind: 'format', hint: 'Zahlenwert stimmt, aber die Schreibweise nicht. ' + r.formatHint };
+          }
+        }
+      }
+      result.fields.push(r);
+      if (!r.ok) result.correct = false;
     }
     return result;
   }
@@ -272,7 +387,8 @@ var Grade = (function () {
   }
 
   return {
-    UNITS: UNITS, chooseUnit: chooseUnit, fmt: fmt, parseNumber: parseNumber,
+    UNITS: UNITS, chooseUnit: chooseUnit, fmt: fmt, fmtE: fmtE, parseNumber: parseNumber, checkFormat: checkFormat,
+    unitOptions: unitOptions, unitLabel: unitLabel, siOf: siOf, quantityOf: quantityOf,
     isClose: isClose, fieldCorrect: fieldCorrect,
     gradeCalc: gradeCalc, gradeMC: gradeMC, diagnose: diagnose
   };

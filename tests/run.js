@@ -266,6 +266,54 @@ ok('Diagnose quadrant', tsq.fields[0].answer < 0 && diagKind(tsq, 2, faq.answer 
 console.log('  ' + (diagCases.length + 3) + ' Diagnosefälle geprüft');
 
 // ---------------------------------------------------------------------
+console.log('Einheitenauswahl und Schreibweise (E-Notation, 4 Stellen)');
+// Coulomb-Referenz |F| = 2,247·10⁻⁵ N
+var CONFIG_T = require('../js/config.js');
+function gradeOne(task, raw, unit) {
+  return Grade.gradeCalc(task, [{ raw: raw, unit: unit }], { format: true }).fields[0];
+}
+var r1 = gradeOne(tc, '2,247E-5', 'N');
+ok('E-Notation in SI richtig', r1.ok);
+ok('gleiche Größe, andere Einheit (µN) richtig', gradeOne(tc, '2,247E1', 'µN').ok);
+var r2 = gradeOne(tc, '2,247E-5', 'V/m');
+ok('falsche Größe (V/m statt N) ist falsch, Art einheit', !r2.ok && r2.diag.kind === 'einheit', JSON.stringify(r2.diag));
+var r3 = gradeOne(tc, '2,247E-5', null);
+ok('keine Einheit gewählt ist falsch', !r3.ok && r3.diag.kind === 'einheit');
+var r4 = gradeOne(tc, '2,25E-5', 'N');
+ok('3 Stellen: ' + (CONFIG_T.answerFormat.strict ? 'falsch (Art format)' : 'richtig mit Hinweis'),
+  CONFIG_T.answerFormat.strict ? (!r4.ok && r4.diag.kind === 'format') : (r4.ok && r4.formatHint));
+var r5 = gradeOne(tc, '0,00002247', 'N');
+ok('ohne E-Notation: Hinweis auf Schreibweise', r5.formatHint !== null && (CONFIG_T.answerFormat.strict ? !r5.ok : r5.ok));
+var r6 = gradeOne(tc, '2,247E-2', 'N');
+ok('Zehnerpotenz falsch wird weiter erkannt (mit Einheitenwahl)', !r6.ok && r6.diag.kind === 'zehnerpotenz', JSON.stringify(r6.diag));
+ok('Text-Eingaben ohne Format-Option wie bisher', Grade.gradeCalc(tc, [String(fc.answer)]).fields[0].ok);
+ok('fmtE(2.247e-5) = 2,247E-5', Grade.fmtE(2.247e-5) === '2,247E-5', Grade.fmtE(2.247e-5));
+ok('fmtE(−1798) = −1,798E3', Grade.fmtE(-1798) === '−1,798E3', Grade.fmtE(-1798));
+// Jedes Feld jedes Typs: Lösung in SI-E-Notation mit der SI-Einheit wird als richtig bewertet,
+// die SI-Einheit steht in der Auswahlliste, und jede Liste enthält auch Einheiten anderer Größen.
+var unitProblems = 0;
+Object.keys(Tasks.CALC).forEach(function (id) {
+  for (var k = 1; k <= 30; k++) {
+    var task = Tasks.generate(id, RNG.create(k * 17 + 3));
+    var inputs = task.fields.map(function (f) {
+      var si = Grade.siOf(f.unit);
+      var v = si === '°' ? f.answer : f.valueSI;
+      return { raw: Grade.fmtE(v).replace('−', '-'), unit: si };
+    });
+    var res = Grade.gradeCalc(task, inputs, { format: true });
+    task.fields.forEach(function (f, i) {
+      var opts = Grade.unitOptions(f);
+      var others = opts.filter(function (u) { return Grade.siOf(u) !== Grade.siOf(f.unit); });
+      if (Grade.siOf(f.unit) === null || opts.indexOf(Grade.siOf(f.unit)) < 0 || others.length === 0 || !res.fields[i].ok) {
+        unitProblems++;
+        if (unitProblems <= 5) console.log('  FEHLER  ' + id + '.' + f.key + ' Einheit ' + f.unit + ': ' + JSON.stringify(res.fields[i]));
+      }
+    });
+  }
+});
+ok('alle Felder: SI-Lösung in E-Notation wird akzeptiert, Auswahl vollständig', unitProblems === 0, unitProblems + ' Probleme');
+
+// ---------------------------------------------------------------------
 console.log('Zufallsklausuren');
 
 // Prüft Aussagen-MC unabhängig vom Generator: genau eine Option passt zu den Wahrheitswerten.
