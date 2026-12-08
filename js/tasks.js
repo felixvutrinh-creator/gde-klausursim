@@ -1470,8 +1470,8 @@ var Tasks = (function () {
     { name: 'Gold', n: 5.90e22 }, { name: 'Natrium', n: 2.65e22 }
   ];
   var IONEN = [
-    { name: 'H₃⁺-Molekülionen', z: 1, atoms: 3 }, { name: 'Ca²⁺-Ionen', z: 2, atoms: 1 }, { name: 'Cl⁻-Ionen', z: -1, atoms: 1 },
-    { name: 'SO₄²⁻-Ionen', z: -2, atoms: 5 }, { name: 'Al³⁺-Ionen', z: 3, atoms: 1 }
+    { name: '<span class="nomath">H₃⁺</span>-Molekülionen', z: 1, atoms: 3 }, { name: '<span class="nomath">Ca²⁺</span>-Ionen', z: 2, atoms: 1 }, { name: '<span class="nomath">Cl⁻</span>-Ionen', z: -1, atoms: 1 },
+    { name: '<span class="nomath">SO₄²⁻</span>-Ionen', z: -2, atoms: 5 }, { name: '<span class="nomath">Al³⁺</span>-Ionen', z: 3, atoms: 1 }
   ];
 
   CALC.linienladung_dichte = {

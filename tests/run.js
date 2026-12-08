@@ -663,5 +663,13 @@ ok('ohne Fehler kein Typ', History.pickWeakType(History.normalize({}), rngW, ['c
 ok('letzter Fehler je Typ', History.lastWrong(stats, 'coulomb').mode === 'uebung' && History.lastWrong(stats, 'platte') === null);
 
 // ---------------------------------------------------------------------
+// index.html: alle Skripte und das Stylesheet tragen dieselbe Versionsnummer (?v=…),
+// damit der Browser nach einer Veröffentlichung keine alten Dateien aus dem Cache mischt.
+var htmlSrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'index.html'), 'utf8');
+var assetTags = htmlSrc.match(/(src|href)="(js\/[a-z]+\.js|style\.css)[^"]*"/g) || [];
+var versions = assetTags.map(function (t) { var m = t.match(/\?v=([^"]+)"/); return m ? m[1] : null; });
+var allVersioned = assetTags.length >= 11 && versions.every(function (v) { return v && v === versions[0]; });
+ok('index.html: alle Dateien mit gleicher Version ?v=' + versions[0], allVersioned, versions.join(', '));
+
 console.log('\n' + passed + ' bestanden, ' + failed + ' fehlgeschlagen');
 process.exit(failed === 0 ? 0 : 1);
