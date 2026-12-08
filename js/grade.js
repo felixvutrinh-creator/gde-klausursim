@@ -247,7 +247,7 @@ var Grade = (function () {
         // Zahl in die angezeigte Einheit des Feldes umrechnen, dann wie bisher vergleichen
         r.value = number * UNITS[unit] / UNITS[f.unit];
         r.ok = fieldCorrect(r.value, f);
-        if (!r.ok) r.diag = diagnose(r.value, f);
+        if (!r.ok) r.diag = unitMismatch(number, unit, f) || diagnose(r.value, f);
         if (opts.format) {
           r.formatHint = checkFormat(raw);
           if (r.formatHint && r.ok && CONFIG.answerFormat.strict) {
@@ -260,6 +260,27 @@ var Grade = (function () {
       if (!r.ok) result.correct = false;
     }
     return result;
+  }
+
+  // Zahl und gewählte Einheit passen nicht zusammen: Die Zahl wäre mit einer ANDEREN Einheit
+  // derselben Größe richtig (z. B. 5,617E-5 eingegeben, aber µN statt N gewählt).
+  // Liefert eine Diagnose oder null.
+  function unitMismatch(number, unit, f) {
+    if (f.isAngle) return null;
+    var g = GROUP_OF[f.unit];
+    if (!g) return null;
+    for (var i = 0; i < g.units.length; i++) {
+      var u = g.units[i];
+      if (u === unit) continue;
+      if (isClose(number * UNITS[u], f.valueSI)) {
+        return {
+          kind: 'zehnerpotenz',
+          hint: 'Deine Zahl passt zur Einheit ' + unitLabel(u) + ', gewählt hast du aber ' + unitLabel(unit) + '. Zahl und Einheit müssen zusammenpassen: ' +
+            fmtE(f.valueSI / UNITS[u]) + ' ' + u + ' oder ' + fmtE(f.valueSI / UNITS[unit]) + ' ' + unit + ' (jede Einheit aus der Liste ist erlaubt).'
+        };
+      }
+    }
+    return null;
   }
 
   // Bewertet eine MC-Frage. chosen: Index der gewählten Antwort oder null.

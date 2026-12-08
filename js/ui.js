@@ -155,12 +155,15 @@
     return li;
   }
 
+  var NO_UNIT = '__ohne';   // Wert der Option "(ohne Einheit)"
+
   // Auswahlliste der Einheiten (wie in der Klausur: Einheit selbst wählen)
   function unitSelectHtml(f) {
     var html = '<select class="unit-select" aria-label="Einheit"><option value="" selected>Einheit …</option>';
     var opts = Grade.unitOptions(f);
     for (var i = 0; i < opts.length; i++) {
-      html += '<option value="' + opts[i] + '">' + Grade.unitLabel(opts[i]) + '</option>';
+      // reine Zahl: eigener Wert, weil "" für "nichts gewählt" steht
+      html += '<option value="' + (opts[i] === '' ? NO_UNIT : opts[i]) + '">' + Grade.unitLabel(opts[i]) + '</option>';
     }
     return html + '</select>';
   }
@@ -194,7 +197,8 @@
     var rows = li.querySelectorAll('.fields .field');
     var values = [];
     for (var i = 0; i < rows.length; i++) {
-      values.push({ raw: rows[i].querySelector('input').value, unit: rows[i].querySelector('select').value || null });
+      var u = rows[i].querySelector('select').value;
+      values.push({ raw: rows[i].querySelector('input').value, unit: u === NO_UNIT ? '' : (u || null) });
     }
     return values;
   }
@@ -243,10 +247,10 @@
       sel.classList.remove('ok', 'bad');
       sel.classList.add(r.ok ? 'ok' : 'bad');
       if (r.ok) {
-        fb.innerHTML = '✓ (Lösung: ' + solutionText(f) + ')' +
+        fb.innerHTML = '✓ (Lösung: ' + solutionText(f, r.unit) + ')' +
           (r.formatHint ? '<span class="diag">Schreibweise: ' + r.formatHint + '</span>' : '');
       } else {
-        var html = '✗ richtig: ' + solutionText(f);
+        var html = '✗ richtig: ' + solutionText(f, r.unit);
         if (r.diag && r.diag.hint) html += '<span class="diag">Hinweis: ' + r.diag.hint + '</span>';
         if (r.formatHint && (!r.diag || r.diag.kind !== 'format')) html += '<span class="diag">Schreibweise: ' + r.formatHint + '</span>';
         fb.innerHTML = html;
@@ -258,14 +262,16 @@
     li.querySelector('details.solution').open = !res.correct;
   }
 
-  // Lösung eines Feldes: in SI-Einheit und E-Notation (so wie man sie eingeben würde), dazu lesbar mit Präfix
-  function solutionText(f) {
+  // Lösung eines Feldes in E-Notation: in der Einheit, die man gewählt hat (falls sie zur Größe passt),
+  // sonst in der SI-Einheit. Dahinter zum Vergleich die SI-Einheit bzw. eine lesbare Einheit mit Präfix.
+  function solutionText(f, chosen) {
     var si = Grade.siOf(f.unit);
-    var siValue = f.valueSI;
-    if (si === '°') siValue = f.answer;                    // Winkel werden in Grad abgefragt
-    var txt = '<b>' + Grade.fmtE(siValue) + ' ' + Grade.unitLabel(si).replace('(ohne Einheit)', '') + '</b>';
-    if (f.unit !== si) txt += ' = ' + Grade.fmt(f.answer) + ' ' + f.unit;
-    return txt;
+    if (si === '°') return '<b>' + Grade.fmtE(f.answer) + ' °</b>';   // Winkel werden in Grad abgefragt
+    var main = (chosen !== null && chosen !== undefined && Grade.siOf(chosen) === si) ? chosen : si;
+    var txt = '<b>' + Grade.fmtE(f.valueSI / Grade.UNITS[main]) + ' ' + main + '</b>';
+    if (main !== si) txt += ' = ' + Grade.fmtE(f.valueSI) + ' ' + si;
+    else if (f.unit !== si) txt += ' = ' + Grade.fmt(f.answer) + ' ' + f.unit;
+    return txt.replace(/ <\/b>/, '</b>');
   }
 
   function showResultIn(li, task, res) {
